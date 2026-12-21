@@ -112,4 +112,17 @@ describe('Neck', () => {
     expect(screen.getByLabelText('String 1, fret 0')).toHaveStyle({ flex: 1 });
     expect(screen.getByLabelText('String 1, fret 7')).toHaveStyle({ flex: 1 });
   });
+
+  it('draws a compact neck for a read-only overview strip', async () => {
+    await render(<Neck profile={STRAT} size="compact" />);
+
+    expect(screen.getAllByLabelText(/^String \d, fret \d+$/)).toHaveLength(6 * 23);
+    expect(screen.getByLabelText('String 1, fret 7')).toHaveStyle({ height: 12 });
+  });
+
+  it('is read-only when nothing listens for taps', async () => {
+    await render(<Neck profile={STRAT} size="compact" />);
+
+    expect(screen.getByLabelText('String 1, fret 7')).toBeDisabled();
+  });
 });
