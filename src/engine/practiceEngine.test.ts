@@ -1,6 +1,7 @@
 import { STRAT } from '../instrument/guitarProfile';
 import { type FakeClock, fakePorts } from './fakes';
 import { createPracticeEngine, FEEDBACK_MS, type PracticeEngine } from './practiceEngine';
+import { noteOnChart } from './stage1Chart';
 import { spellingsOf } from './theory';
 
 const setup = () => {
@@ -14,19 +15,6 @@ const currentPrompt = (engine: PracticeEngine) => {
   if (!prompt) throw new Error('expected a Prompt');
   return prompt;
 };
-
-/** The Strat in standard tuning, frets 0–12, written out by hand (sharps). */
-const STAGE_1_CHART: Record<number, string[]> = {
-  1: ['E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B', 'C', 'C♯', 'D', 'D♯', 'E'],
-  2: ['B', 'C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'],
-  3: ['G', 'G♯', 'A', 'A♯', 'B', 'C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G'],
-  4: ['D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B', 'C', 'C♯', 'D'],
-  5: ['A', 'A♯', 'B', 'C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A'],
-  6: ['E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B', 'C', 'C♯', 'D', 'D♯', 'E'],
-};
-
-const noteOnChart = ({ string, fret }: { string: number; fret: number }) =>
-  STAGE_1_CHART[string][fret];
 
 const FLAT_OF: Record<string, string> = {
   'C♯': 'D♭',
@@ -96,8 +84,9 @@ describe('Practice Engine — Name-this-fret by Tap', () => {
     engine.answerTap(wrong);
 
     const { prompt, feedback } = engine.getState();
-    expect(feedback).toMatchObject({ correct: false, answer: wrong });
-    expect(spellingsOf(feedback!.expected)[0]).toBe(right);
+    expect(feedback).toMatchObject({ direction: 'name', correct: false, answer: wrong });
+    if (feedback?.direction !== 'name') throw new Error('expected Name feedback');
+    expect(spellingsOf(feedback.expected)[0]).toBe(right);
     expect(prompt).toBe(prompted);
 
     clock.advance(FEEDBACK_MS.wrong - 1);
