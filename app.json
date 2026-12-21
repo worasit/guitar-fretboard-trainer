@@ -8,7 +8,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.worasit.fretboardtrainer"
+      "bundleIdentifier": "com.worasit.fretboardtrainer",
+      "appleTeamId": "8JA2WRW4FC"
     },
     "android": {
       "package": "com.worasit.fretboardtrainer",
