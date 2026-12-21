@@ -1,12 +1,10 @@
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { StringOrder } from '../engine/settings';
 import { type GuitarProfile, type Position, samePosition } from '../instrument/guitarProfile';
 
 export type FretRange = { from: number; to: number };
-
-/** Which string is drawn on top: high E (tab style) or low E (player's view). */
-export type StringOrder = 'highOnTop' | 'lowOnTop';
 
 type NeckProps = {
   profile: GuitarProfile;
