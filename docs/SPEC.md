@@ -1,6 +1,6 @@
 # Fretboard Trainer — Product Spec
 
-> Status: agreed (2026-12-21). Source of truth for scope and rules. Changes go through a PR that edits this file.
+> Status: agreed (2026-12-21). Source of truth for scope and rules. Vocabulary: `CONTEXT.md`. Changes go through a PR that edits this file.
 
 A mobile app that takes a guitarist from zero to pro-level fretboard fluency — with **ear → fretboard** (Level 7) as the primary goal.
 
@@ -20,7 +20,7 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
 - **Sessions:** ~10 minutes, **50/50 fretboard/ear** by default (configurable).
 - **Cross-track gating:** an ear drill only asks you to *play* in fret ranges the fretboard track has reached; otherwise you answer by tapping a degree button.
 - **Ear training is functional by default:** each drill first establishes a key (I–IV–V–I cadence or drone), and answers are heard as scale degrees.
-  - **7A** — single note → play it (degree revealed, e.g. "♭7 in G"). Sub-levels: degrees 1‑3‑5 → all diatonic → chromatic; any octave → exact octave.
+  - **7A** — single note → play it (degree revealed, e.g. "♭7 in G"). Stages: 1 degrees 1‑3‑5 → 2 all diatonic → 3 chromatic → 4 exact octave.
   - **7B** — 2–8 note melody in key → play it back. Diatonic first, chromatic later; length adapts.
   - **7C** — progression → name it (Roman numerals + qualities); the voicing is then shown on the fretboard.
   - **Absolute mode** (no reference) — optional challenge, never blocks progression.
@@ -28,8 +28,8 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
 ## 3. Learning model
 
 - **Adaptive mastery** with spaced repetition per *item* (e.g. "F♯ on string 3", "hear ♭7 in major").
-- Item strength uses **accuracy + response time**.
-- **A level is mastered** when ≥ **90%** of its items are correct on recent attempts **and** median response is **< 2 s** (tunable).
+- Item Strength uses **accuracy + response time**.
+- **A Stage reaches Mastery** when ≥ **90%** of its items are correct on recent attempts **and** median response is **< 2 s** (tunable).
 - **Free Practice** mode with filters (strings, fret range, level).
 - **Heatmap** of weak spots on the fretboard.
 - On a wrong answer: show the correct position(s) and replay the prompt.
@@ -45,7 +45,7 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
   | Fender American Ultra II Stratocaster | 22 | 25.5" straight | 3 5 7 9 12(double) 15 17 19 21 |
   | Strandberg Boden Essential 6 | 24 | 25.5" straight | 3 5 7 9 12(double) 15 17 19 21 24 |
 
-- Each level drills frets **0–12 first**, then the upper neck up to the active profile's fret count.
+- Each Fretboard Level has Stage 1 (frets **0–12**) and Stage 2 (upper neck to the active profile’s fret count).
 - **Note spelling:** L1–L2 accept either enharmonic (F♯ = G♭). From L3 on, spelling is context-aware (♭3 of C is E♭, not D♯).
 
 ## 5. Input & judging
@@ -57,9 +57,9 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
 
 | Drill | Rule |
 |---|---|
-| L1 "Find all X" | **Guided**: one string at a time; played pitch must match that string's note in the **exact octave** |
+| L1 Find-on-string | **Guided**: one string at a time; played pitch must match that string's note in the **exact octave** |
 | L1 "Name this fret" | Tap the note name; playing is optional |
-| 7A Degrees | Any octave (stage 1); exact octave in a later sub-level |
+| 7A Degrees | Any octave (Stages 1–3); exact octave in Stage 4 |
 | Pitch tolerance | ±40 cents; "tune up" hint if consistently > 20 cents off |
 | Response timer | Stops at first **stable pitch**: held ≥ 80 ms, confidence ≥ 0.9 |
 
@@ -76,10 +76,10 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
 **In:**
 - Swift pitch module (mic + interface) and Signal Check screen
 - Guitar Profiles (Strat 22 / Boden 24)
-- Level 1 Notes — "name this fret" and guided "find all X"; frets 0–12, then upper neck
-- 7A Degrees stage 1 — major-key cadence, degrees 1‑3‑5, any octave
+- Level 1 Notes — Name-this-fret and Find-on-string; Stage 1 frets 0–12, then Stage 2 upper neck
+- 7A Degrees Stage 1 — major-key Cadence, degrees 1‑3‑5, any octave
 - Adaptive scheduler (accuracy + time, 90% / < 2 s mastery)
-- Daily session (~10 min, 50/50 mix)
+- Session (~10 min, 50/50 mix)
 - Fretboard heatmap
 - SQLite persistence
 - Sampled clean-guitar playback + cadence
