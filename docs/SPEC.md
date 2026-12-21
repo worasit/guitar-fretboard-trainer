@@ -29,9 +29,9 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
 
 - **Adaptive mastery** with spaced repetition per *item* (e.g. "F♯ on string 3", "hear ♭7 in major").
 - Item Strength uses **accuracy + response time**.
-- **A Stage reaches Mastery** when ≥ **90%** of its items are correct on recent attempts **and** median response is **< 2 s** (tunable).
+- **A Stage reaches Mastery** when ≥ **90%** of its items are correct on recent attempts **and** median response is **< 2 s** (default; tunable **per Drill × Input Method**, since playing a note takes longer than tapping one).
 - **Free Practice** mode with filters (strings, fret range, level).
-- **Heatmap** of weak spots on the fretboard.
+- **Heatmap** of weak spots on the fretboard. It uses a colour-blind-safe sequential palette, not red→green, with a legend. Red and green are reserved for right/wrong answer feedback.
 - On a wrong answer: show the correct position(s) and replay the prompt.
 
 ## 4. Instrument
@@ -57,11 +57,27 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
 
 | Drill | Rule |
 |---|---|
-| L1 Find-on-string | **Guided**: one string at a time; played pitch must match that string's note in the **exact octave** |
+| L1 Find-on-string | **Guided**: one string per Prompt (strings are interleaved within a Session, not drilled in blocks); played pitch must match that string's note in the **exact octave** |
 | L1 "Name this fret" | Tap the note name; playing is optional |
 | 7A Degrees | Any octave (Stages 1–3); exact octave in Stage 4 |
 | Pitch tolerance | ±40 cents; "tune up" hint if consistently > 20 cents off |
 | Response timer | Stops at first **stable pitch**: held ≥ 80 ms, confidence ≥ 0.9 |
+
+### Fretboard display
+
+Decided by the layout prototype (branch `prototype/fretboard-layout`); evidence in `docs/research/fretboard-layout.md`.
+
+- **One orientation everywhere:** a horizontal neck with the nut on the left. Never vertical.
+- **String order** is one app-wide setting. The default is high E on top (tab style); low E on top (player's view) is the alternative.
+- The open string (fret 0) gets a full-size cell.
+
+| Screen | Layout |
+|---|---|
+| Find-on-string, Play (default) | Portrait. Shows only the Prompt (string and note) and a listening indicator; no answer fretboard. |
+| Find-on-string, Tap (Silent Mode) | Landscape. Only the Stage's fret range, plus a whole-neck minimap. Only the named string is tappable, and its row is ≥ 44 pt tall. |
+| Wrong-answer reveal | A horizontal neck showing the Stage's fret range, with the correct Position(s) marked. |
+| Name-this-fret | Portrait. A read-only whole-neck strip, a zoom on a contiguous run of frets around the highlighted Position, and 12 note buttons. |
+| Heatmap | The whole neck (frets 0 to the profile's fret count), horizontal and read-only, using the Heatmap palette from §3. |
 
 ## 6. Tech
 
