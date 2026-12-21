@@ -1,0 +1,554 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Do not merge to main; do not build on this code.
+  Question: how does a 22/24-fret neck work on an iPhone during practice — orientation,
+  how much neck is visible, tap-target size for Find-on-string by Tap, and how the
+  highlighted Position / found Positions / correct-answer reveal / heatmap Strength read together?
+  Plan: four structurally different layouts, switchable via ?variant=A|B|C|D on this one page.
+  State lives in memory only. Strength values are fake.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Fretboard Layout Prototype</title>
+<style>
+  :root {
+    --hl: #3d8bff; --ok: #2fbf62; --bad: #ff4d4d; --rev: #ffc23d;
+    --bg: #111418; --fg: #e9edf2; --muted: #8b95a3; --btn: #262c36;
+    --board: #3a2618; --fret: #b8b8b8aa; --nut: #efe6cf;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; touch-action: manipulation; }
+  body { font-family: -apple-system, system-ui, sans-serif; background: #d9dde3; overflow: hidden; }
+  body.phone { background: #000; }
+
+  /* ---------- device frame (desktop) / full screen (phone) ---------- */
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  body.framed #stage { right: 340px; bottom: 60px; }
+  #holder { position: relative; }
+  #device { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden;
+    background: var(--bg); }
+  body.framed #device { border-radius: 48px; box-shadow: 0 0 0 10px #1b1d21, 0 20px 60px #0006; }
+  body.phone #stage, body.phone #holder, body.phone #device { position: fixed; inset: 0; width: auto !important; height: auto !important; transform: none !important; }
+
+  #app { position: absolute; inset: 0; color: var(--fg); display: flex; flex-direction: column; overflow: hidden;
+    padding: var(--sat) var(--sar) var(--sab) var(--sal); user-select: none; -webkit-user-select: none; }
+  body.phone #app { --sat: env(safe-area-inset-top); --sar: env(safe-area-inset-right);
+    --sab: env(safe-area-inset-bottom); --sal: env(safe-area-inset-left); }
+
+  #rotate { position: absolute; inset: 0; background: #000e; color: #fff; z-index: 50; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-size: 18px; text-align: center; padding: 24px; }
+  #rotate[hidden] { display: none; }
+  #rotate button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 0; }
+
+  /* ---------- neck ---------- */
+  .neck { display: grid; position: relative; background: linear-gradient(var(--board), #2b1b10); border-radius: 4px; }
+  .cell { position: relative; container-type: size; }
+  .neck.h .cell { border-right: 2px solid var(--fret); }
+  .neck.v .cell { border-bottom: 2px solid var(--fret); }
+  .neck.h .cell.open { border-right: 6px solid var(--nut); background: #1a120b; }
+  .neck.v .cell.open { border-bottom: 6px solid var(--nut); background: #1a120b; }
+  .cell.off { opacity: .32; }
+  .cell.tap { cursor: pointer; }
+  .cell.tap:active { background: #ffffff22 !important; }
+  .neck.h .cell::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--sw);
+    transform: translateY(-50%); background: linear-gradient(#ece6d8, #9b9384); z-index: 1; pointer-events: none; }
+  .neck.v .cell::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: var(--sw);
+    transform: translateX(-50%); background: linear-gradient(90deg, #ece6d8, #9b9384); z-index: 1; pointer-events: none; }
+  .cell.inl::before { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%;
+    background: #efe6cf50; z-index: 2; pointer-events: none; }
+  .neck.h .cell.inl::before { left: 50%; top: 100%; transform: translate(-50%, -50%); }
+  .neck.v .cell.inl::before { top: 50%; left: 100%; transform: translate(-50%, -50%); }
+  .gut { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 10px; color: #fff5;
+    font-variant-numeric: tabular-nums; }
+  .gut.on { color: #fff; font-weight: 700; }
+  .gut b { color: var(--nut); font-size: 9px; letter-spacing: -1px; }
+  .neck.compact .gut { font-size: 7px; }
+
+  /* markers: highlight / found / wrong / reveal */
+  .m { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
+    width: min(76cqw, 76cqh, 40px); height: min(76cqw, 76cqh, 40px); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-weight: 700;
+    font-size: min(36cqw, 36cqh, 16px); color: #fff; }
+  .m.hl { background: var(--hl); box-shadow: 0 0 0 3px #ffffffcc; }
+  .m.hl.right { background: var(--ok); }
+  .m.hl.wrong { box-shadow: 0 0 0 3px var(--rev), 0 0 0 6px #0008; }
+  .m.found { background: var(--ok); color: #04230f; }
+  .m.wrong { background: var(--bad); }
+  .m.reveal { border: 3px dashed var(--rev); background: #000a; color: var(--rev); animation: pulse .9s infinite alternate; }
+  @keyframes pulse { to { transform: translate(-50%, -50%) scale(1.12); } }
+
+  /* ---------- shared bits ---------- */
+  .prompt { font-size: 17px; font-weight: 600; }
+  .prompt b { color: var(--hl); font-size: 1.15em; }
+  .prompt .sub { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .fb { font-weight: 700; padding: 4px 10px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
+  .fb.ok { background: #2fbf6233; color: var(--ok); }
+  .fb.bad { background: #ff4d4d33; color: var(--bad); }
+  .nextbtn { background: var(--fg); color: #000; border: 0; border-radius: 10px; font: 700 15px system-ui; padding: 0 16px; min-height: 40px; }
+  .notes { display: grid; gap: 6px; }
+  .note { background: var(--btn); color: #fff; border: 0; border-radius: 10px; font: 600 17px -apple-system, system-ui;
+    min-height: 44px; padding: 2px; line-height: 1.05; }
+  .note small { display: block; font-size: 10px; opacity: .55; font-weight: 500; }
+  .note.correct { background: var(--ok); }
+  .note.wrong { background: var(--bad); }
+  .legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .legend i { flex: 1; height: 10px; border-radius: 5px; min-width: 80px; }
+  .inspect { font-size: 13px; color: var(--fg); }
+
+  /* ---------- Variant A: landscape, whole neck ---------- */
+  .vA header { display: flex; align-items: center; gap: 12px; padding: 6px 12px; min-height: 44px; }
+  .vA header .grow { flex: 1; }
+  .vA .neck-wrap { flex: 1; display: flex; padding: 2px 10px 6px; min-height: 0; }
+  .vA .neck-wrap > .neck { flex: 1; }
+  .vA .notes { grid-template-columns: repeat(12, 1fr); padding: 0 10px 6px; }
+
+  /* ---------- Variant B: landscape, Stage window + minimap ---------- */
+  #app.vB { flex-direction: row; }
+  .vB aside { width: 220px; padding: 10px 10px 10px 4px; display: flex; flex-direction: column; gap: 10px; }
+  .vB aside .prompt { font-size: 20px; }
+  .vB .notes { grid-template-columns: repeat(4, 1fr); }
+  .vB .notes .note { min-height: 46px; }
+  .vB main { flex: 1; display: flex; flex-direction: column; padding: 8px 8px 8px 0; gap: 8px; min-width: 0; }
+  .vB .mini { height: 40px; display: flex; }
+  .vB .mini > .neck { flex: 1; }
+  .vB .win { flex: 1; display: flex; min-height: 0; }
+  .vB .win > .neck { flex: 1; }
+
+  /* ---------- Variant C: portrait, vertical neck ---------- */
+  .vC header { padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 64px; }
+  .vC .scroll { flex: 1; overflow-y: auto; padding: 0 22px 0 6px; min-height: 0; -webkit-overflow-scrolling: touch; }
+  .vC .scroll > .neck { margin-bottom: 8px; }
+  .vC .notes { grid-template-columns: repeat(6, 1fr); padding: 8px 12px; }
+
+  /* ---------- Variant D: portrait, overview strip + lens ---------- */
+  .vD header { padding: 8px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; }
+  .vD .overview { height: 64px; padding: 0 8px; display: flex; }
+  .vD .overview > .neck { flex: 1; }
+  .vD .lens { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 12px 10px; min-height: 0; }
+  .vD .lens .row { flex: 1; display: flex; max-height: 150px; }
+  .vD .lens .row > .neck { flex: 1; }
+  .vD .lens .zoom { flex: 1; display: flex; }
+  .vD .lens .zoom > .neck { flex: 1; }
+  .vD .lens .notes { grid-template-columns: repeat(4, 1fr); }
+  .vD .lens .notes .note { min-height: 50px; }
+  .vD .caption { font-size: 12px; color: var(--muted); text-align: center; }
+
+  /* ---------- prototype chrome (NOT part of the design) ---------- */
+  #bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 1000;
+    background: #fff; color: #000; border-radius: 999px; box-shadow: 0 6px 24px #0009;
+    display: flex; align-items: center; gap: 4px; padding: 4px 6px; font: 600 13px ui-monospace, Menlo, monospace; white-space: nowrap; }
+  body.framed #bar { left: calc(50% - 170px); }
+  #bar button { border: 0; background: #eee; border-radius: 999px; min-width: 32px; height: 32px; font: inherit; cursor: pointer; }
+  #bar #vlabel { padding: 0 8px; }
+  #bar .chip { padding: 2px 8px; border-radius: 999px; background: #eee; font-size: 11px; }
+  #bar .chip.bad { background: #ffd6d6; } #bar .chip.ok { background: #d4f5df; }
+  #bar.min > :not(#hide) { display: none; }
+  #panel { position: fixed; z-index: 999; background: #fff; color: #111; font: 12px ui-monospace, Menlo, monospace;
+    overflow: auto; padding: 12px; }
+  body.framed #panel { top: 0; right: 0; bottom: 0; width: 340px; border-left: 1px solid #ccc; }
+  body.phone #panel { left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 8px); max-height: 70vh; border-radius: 12px; box-shadow: 0 10px 40px #000a; }
+  body.phone #panel:not(.open) { display: none; }
+  #panel h4 { margin: 10px 0 4px; font-size: 11px; text-transform: uppercase; color: #666; }
+  #panel .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  #panel .seg button, #panel .act { border: 1px solid #bbb; background: #f6f6f6; border-radius: 6px; padding: 5px 8px; font: inherit; cursor: pointer; }
+  #panel .seg button.on { background: #111; color: #fff; border-color: #111; }
+  #panel pre { background: #f3f3f3; padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; font-size: 11px; }
+  #panel .warn { color: #b00; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="holder"><div id="device"><div id="app"></div>
+  <div id="rotate" hidden><div id="rotmsg"></div><button id="rotok">Show anyway</button></div>
+</div></div></div>
+
+<div id="bar">
+  <button id="prev" title="previous variant (←)">‹</button><span id="vlabel"></span><button id="nextv" title="next variant (→)">›</button>
+  <span id="tapchip" class="chip"></span>
+  <button id="gear" title="state & controls">⚙</button><button id="hide" title="collapse">–</button>
+</div>
+<aside id="panel"></aside>
+
+<script>
+// ===================== data (the fretboard is data) =====================
+const OPEN = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };           // MIDI, string 1 = high E
+const STRING_NAME = { 1: 'high E', 2: 'B', 3: 'G', 4: 'D', 5: 'A', 6: 'low E' };
+const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const ALT  = { 1: 'D♭', 3: 'D♯', 6: 'G♭', 8: 'G♯', 10: 'A♯' };
+const PROFILES = {
+  strat: { name: 'Strat 22', frets: 22, inlays: [3, 5, 7, 9, 12, 15, 17, 19, 21] },
+  boden: { name: 'Boden 24', frets: 24, inlays: [3, 5, 7, 9, 12, 15, 17, 19, 21, 24] },
+};
+const pcOf = (s, f) => (OPEN[s] + f) % 12;
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const same = (p, s, f) => p && p.s === s && p.f === f;
+
+// Fake Strength per Item (Position × Direction); heatmap shows the weaker of Name/Find (ADR-0001).
+function fakeStrength(s, f, dir) {
+  const n = Math.sin(s * 12.9898 + f * 78.233 + (dir === 'find' ? 3.1 : 0)) * 43758.5453;
+  const r = n - Math.floor(n);
+  const x = 0.95 - f * 0.03 - (s === 3 || s === 4 ? 0.15 : 0) - (dir === 'find' ? 0.1 : 0) + (r - 0.5) * 0.5;
+  return Math.max(0, Math.min(1, x));
+}
+const heatOf = (s, f) => Math.min(fakeStrength(s, f, 'name'), fakeStrength(s, f, 'find'));
+
+// YOUR CALL: how Strength (0 = weak … 1 = strong) becomes a cell colour.
+// This default (red→green) deliberately collides with the wrong/found marker colours —
+// flip on "Demo: all layers" to see whether that matters.
+function strengthColor(x) {
+  return `hsla(${Math.round(x * 120)}, 75%, 45%, .55)`;
+}
+
+// ===================== state (in memory only) =====================
+const params = new URLSearchParams(location.search);
+const S = {
+  variant: (params.get('variant') || location.hash.slice(1) || 'A').toUpperCase(),
+  profile: 'strat', stage: 1, drill: 'name', heat: false, spacing: 'equal', order: 'tab',
+  prompt: null, found: [], wrong: null, reveal: [], answered: null, wrongNote: null,
+  demoHL: null, inspect: null, measured: {}, forceShow: false,
+};
+let timer = null;
+
+const P = () => PROFILES[S.profile];
+const stageRange = () => S.stage === 1 ? [0, 12] : [12, P().frets];
+
+function newPrompt() {
+  clearTimeout(timer);
+  Object.assign(S, { found: [], wrong: null, reveal: [], answered: null, wrongNote: null, demoHL: null });
+  const [a, b] = stageRange();
+  if (S.drill === 'name') {
+    S.prompt = { kind: 'name', s: rnd(1, 6), f: rnd(a, b) };
+  } else if (S.drill === 'find') {
+    const s = rnd(1, 6), pc = pcOf(s, rnd(a, b));
+    S.prompt = { kind: 'find', s, pc, targets: range(a, b).filter(f => pcOf(s, f) === pc) };
+  } else {
+    S.prompt = null;
+  }
+}
+
+function onCellTap(s, f) {
+  if (S.drill === 'heat') { S.inspect = { s, f }; return render(); }
+  const p = S.prompt;
+  if (S.drill !== 'find' || !p || S.answered) return;
+  if (s === p.s && p.targets.includes(f)) {
+    if (!S.found.some(q => same(q, s, f))) S.found.push({ s, f });
+    if (S.found.length === p.targets.length) { S.answered = 'right'; timer = setTimeout(() => { newPrompt(); render(); }, 900); }
+  } else {
+    S.wrong = { s, f };
+    S.reveal = p.targets.filter(t => !S.found.some(q => q.f === t)).map(t => ({ s: p.s, f: t }));
+    S.answered = 'wrong';
+  }
+  render();
+}
+
+function onNoteTap(pc) {
+  const p = S.prompt;
+  if (!p || p.kind !== 'name' || S.answered) return;
+  if (pc === pcOf(p.s, p.f)) { S.answered = 'right'; timer = setTimeout(() => { newPrompt(); render(); }, 900); }
+  else { S.answered = 'wrong'; S.wrongNote = pc; }
+  render();
+}
+
+// Every layer at once, to judge whether they read together.
+function demoAllLayers() {
+  clearTimeout(timer);
+  const [a, b] = stageRange();
+  const s = 5, pc = pcOf(5, a);
+  const targets = range(a, b).filter(f => pcOf(s, f) === pc);
+  Object.assign(S, {
+    drill: 'find', heat: true, answered: 'wrong', wrongNote: null,
+    prompt: { kind: 'find', s, pc, targets },
+    found: [{ s, f: targets[0] }],
+    wrong: { s, f: a + 7 },
+    reveal: targets.slice(1).map(f => ({ s, f })),
+    demoHL: { s: 2, f: a + 5 },
+  });
+}
+
+// ===================== the neck =====================
+function fretFr(f) {
+  if (f === 0) return 0.7;
+  if (S.spacing === 'equal') return 1;
+  const w = n => Math.pow(2, -(n - 1) / 12) - Math.pow(2, -n / 12);  // 12-TET fret width, fret 1 = 1
+  return w(f) / w(1);
+}
+
+function markers(s, f, compact) {
+  const nm = NOTE[pcOf(s, f)];
+  const p = S.prompt;
+  let m = '';
+  if ((p && p.kind === 'name' && same(p, s, f)) || same(S.demoHL, s, f))
+    m += `<i class="m hl ${S.demoHL ? '' : S.answered || ''}">${S.answered && !compact && !S.demoHL ? nm : ''}</i>`;
+  if (S.found.some(q => same(q, s, f))) m += `<i class="m found">${compact ? '' : nm}</i>`;
+  if (same(S.wrong, s, f)) m += `<i class="m wrong">${compact ? '' : '✕'}</i>`;
+  if (S.reveal.some(q => same(q, s, f))) m += `<i class="m reveal">${compact ? '' : nm}</i>`;
+  return m;
+}
+
+// o: { orient 'h'|'v', from, to, tappable, compact, only (single string), primary }
+function neck(o) {
+  const prof = P();
+  const { orient = 'h', from = 0, to = prof.frets, tappable = true, compact = false, only = null, primary = false } = o;
+  const [a, b] = stageRange();
+  const strings = only ? [only] : orient === 'v' ? [6, 5, 4, 3, 2, 1] : S.order === 'tab' ? [1, 2, 3, 4, 5, 6] : [6, 5, 4, 3, 2, 1];
+  const frets = range(from, to);
+  const sizes = frets.map(fretFr);
+  const tapNow = tappable && (S.drill === 'find' || S.drill === 'heat');
+  let html = '';
+  frets.forEach((f, i) => {
+    strings.forEach((s, j) => {
+      const inStage = f >= a && f <= b;
+      const cls = ['cell'];
+      if (f === 0) cls.push('open');
+      if (!inStage) cls.push('off');
+      if (tapNow && inStage) cls.push('tap');
+      if (!only && !compact && prof.inlays.includes(f) && (f % 12 === 0 ? j === 1 || j === 3 : j === 2)) cls.push('inl');
+      const pos = orient === 'h' ? `grid-row:${j + 1};grid-column:${i + 1}` : `grid-row:${i + 1};grid-column:${j + 2}`;
+      const heat = S.heat ? `;background:${strengthColor(heatOf(s, f))}` : '';
+      const sw = compact ? 1 : 0.8 + (s - 1) * 0.45;
+      html += `<div class="${cls.join(' ')}" data-s="${s}" data-f="${f}" style="${pos};--sw:${sw}px${heat}">${markers(s, f, compact)}</div>`;
+    });
+    const inl = prof.inlays.includes(f);
+    const dots = f % 12 === 0 ? '••' : '•';
+    const g = orient === 'h' ? `grid-row:${strings.length + 1};grid-column:${i + 1}` : `grid-row:${i + 1};grid-column:1`;
+    html += `<div class="gut ${inl ? 'on' : ''}" style="${g}">${compact ? (inl ? f : '') : f}${!compact && inl ? `<b>${dots}</b>` : ''}</div>`;
+  });
+  const tmpl = orient === 'h'
+    ? `grid-template-columns:${sizes.map(x => x + 'fr').join(' ')};grid-template-rows:repeat(${strings.length},1fr) ${compact ? 10 : 18}px`
+    : `grid-template-rows:${sizes.map(x => `calc(var(--row,44px)*${x})`).join(' ')};grid-template-columns:20px repeat(6,1fr)`;
+  return `<div class="neck ${orient}${compact ? ' compact' : ''}" ${primary ? 'data-primary' : ''} style="${tmpl}">${html}</div>`;
+}
+
+// ===================== shared UI pieces =====================
+function promptHTML() {
+  const p = S.prompt;
+  if (S.drill === 'heat') return `<div class="prompt">Heatmap <span class="sub">weaker of Name / Find per Position</span></div>`;
+  if (!p) return '';
+  if (p.kind === 'name') return `<div class="prompt">Name the <b style="color:var(--hl)">●</b> fret <span class="sub">string ${p.s} · fret ${p.f}</span></div>`;
+  return `<div class="prompt">Find <b>${NOTE[p.pc]}</b> on string ${p.s} <span class="sub">(${STRING_NAME[p.s]}) · ${S.found.length}/${p.targets.length}</span></div>`;
+}
+function feedbackHTML() {
+  if (!S.answered) return '';
+  if (S.answered === 'right') return `<span class="fb ok">✓ Right</span>`;
+  const p = S.prompt;
+  const why = p.kind === 'name' ? `It's ${NOTE[pcOf(p.s, p.f)]}` : 'Correct shown';
+  return `<span class="fb bad">✕ ${why}</span><button class="nextbtn" data-next>Next ›</button>`;
+}
+function notesHTML() {
+  if (S.drill !== 'name') return '';
+  const p = S.prompt, correct = p && pcOf(p.s, p.f);
+  return `<div class="notes">${NOTE.map((n, pc) => {
+    const c = S.answered && pc === correct ? 'correct' : S.wrongNote === pc ? 'wrong' : '';
+    return `<button class="note ${c}" data-pc="${pc}">${n}${ALT[pc] ? `<small>${ALT[pc]}</small>` : '<small>&nbsp;</small>'}</button>`;
+  }).join('')}</div>`;
+}
+function legendHTML() {
+  if (!S.heat && S.drill !== 'heat') return '';
+  const g = [0, .25, .5, .75, 1].map(strengthColor).join(',');
+  return `<div class="legend"><span>weak</span><i style="background:linear-gradient(90deg,${g})"></i><span>strong</span></div>`;
+}
+function inspectHTML() {
+  const i = S.inspect;
+  if (S.drill !== 'heat') return '';
+  if (!i) return `<div class="inspect sub" style="color:var(--muted)">Tap a Position to inspect</div>`;
+  const n = fakeStrength(i.s, i.f, 'name'), f = fakeStrength(i.s, i.f, 'find');
+  return `<div class="inspect">String ${i.s} fret ${i.f} · ${NOTE[pcOf(i.s, i.f)]} — Name ${n.toFixed(2)} / Find ${f.toFixed(2)} → <b>${Math.min(n, f).toFixed(2)}</b></div>`;
+}
+
+// ===================== variants =====================
+function VariantA() {
+  return `<header>${promptHTML()}<span class="grow"></span>${S.drill === 'heat' ? inspectHTML() : feedbackHTML()}<div style="width:160px">${legendHTML()}</div></header>
+    <div class="neck-wrap">${neck({ orient: 'h', primary: true })}</div>
+    ${notesHTML()}`;
+}
+
+function VariantB() {
+  const [a, b] = stageRange();
+  return `<aside>
+      ${promptHTML()}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${feedbackHTML()}</div>
+      ${notesHTML()}
+      ${inspectHTML()}
+      <div style="margin-top:auto">${legendHTML()}</div>
+    </aside>
+    <main>
+      <div class="mini">${neck({ orient: 'h', tappable: false, compact: true })}</div>
+      <div class="win">${neck({ orient: 'h', from: a, to: b, primary: true })}</div>
+    </main>`;
+}
+
+function VariantC() {
+  return `<header>${promptHTML()}${feedbackHTML()}${inspectHTML()}<div style="flex-basis:100%">${legendHTML()}</div></header>
+    <div class="scroll">${neck({ orient: 'v', primary: true })}</div>
+    ${notesHTML()}`;
+}
+
+function VariantD() {
+  const [a, b] = stageRange();
+  const p = S.prompt;
+  let lens = '';
+  if (S.drill === 'find' && p) {
+    const mid = a + 6;
+    lens = `<div class="caption">String ${p.s} (${STRING_NAME[p.s]}) only — frets ${a}–${b}</div>
+      <div class="row">${neck({ orient: 'h', from: a, to: mid, only: p.s, primary: true })}</div>
+      <div class="row">${neck({ orient: 'h', from: mid + 1, to: b, only: p.s })}</div>`;
+  } else if (S.drill === 'name' && p) {
+    const lo = Math.max(a, Math.min(p.f - 2, b - 4)), hi = Math.min(b, lo + 4);
+    lens = `<div class="caption">Zoom: frets ${lo}–${hi}</div>
+      <div class="zoom">${neck({ orient: 'h', from: lo, to: hi, tappable: false, primary: true })}</div>
+      ${notesHTML()}`;
+  } else {
+    lens = `${inspectHTML()}<div class="zoom">${neck({ orient: 'h', from: a, to: b, primary: true })}</div>`;
+  }
+  return `<header>${promptHTML()}${feedbackHTML()}<div style="flex-basis:100%">${legendHTML()}</div></header>
+    <div class="overview">${neck({ orient: 'h', tappable: false, compact: true })}</div>
+    <div class="lens">${lens}</div>`;
+}
+
+const VARIANTS = [
+  { key: 'A', name: 'Landscape · whole neck', orient: 'landscape', render: VariantA },
+  { key: 'B', name: 'Landscape · Stage window + minimap', orient: 'landscape', render: VariantB },
+  { key: 'C', name: 'Portrait · vertical neck', orient: 'portrait', render: VariantC },
+  { key: 'D', name: 'Portrait · overview + lens', orient: 'portrait', render: VariantD },
+];
+const current = () => VARIANTS.find(v => v.key === S.variant) || VARIANTS[0];
+
+// ===================== render + measure =====================
+const app = document.getElementById('app');
+const framed = params.get('frame') === '1' || (params.get('frame') !== '0' && !matchMedia('(pointer: coarse)').matches);
+document.body.classList.add(framed ? 'framed' : 'phone');
+
+function render() {
+  const v = current();
+  app.className = 'v' + v.key;
+  app.innerHTML = v.render();
+  afterRender(v);
+  renderChrome();
+}
+
+function afterRender(v) {
+  const primary = app.querySelector('.neck[data-primary]');
+  if (v.key === 'C' && primary) {
+    // Size rows so the whole Stage range fills the visible scroll area, then scroll to it.
+    const sc = app.querySelector('.scroll');
+    const [a, b] = stageRange();
+    const sum = range(a, b).reduce((t, f) => t + fretFr(f), 0);
+    primary.style.setProperty('--row', Math.max(28, (sc.clientHeight - 24) / sum) + 'px');
+    const first = primary.querySelector(`.cell[data-f="${a}"]`);
+    sc.scrollTop = first ? first.offsetTop : 0;
+  }
+  // Tap-target sizes in pt (offset* ignores the frame's CSS scale; 1 CSS px = 1 pt on iPhone).
+  const cells = primary ? [...primary.querySelectorAll('.cell:not(.off):not(.open)')] : [];
+  const btns = [...app.querySelectorAll('.note')];
+  const min = (els, k) => els.length ? Math.round(Math.min(...els.map(e => e[k]))) : null;
+  S.measured = {
+    fretCell: cells.length ? { w: min(cells, 'offsetWidth'), h: min(cells, 'offsetHeight') } : null,
+    noteButton: btns.length ? { w: min(btns, 'offsetWidth'), h: min(btns, 'offsetHeight') } : null,
+    screen: { w: app.offsetWidth, h: app.offsetHeight },
+  };
+}
+
+// ===================== device frame / orientation =====================
+const device = document.getElementById('device'), holder = document.getElementById('holder');
+function layoutDevice() {
+  const land = current().orient === 'landscape';
+  if (framed) {
+    const w = land ? 852 : 393, h = land ? 393 : 852;   // iPhone 15/16 in pt
+    const ins = land ? [0, 59, 21, 59] : [59, 0, 34, 0];
+    ['--sat', '--sar', '--sab', '--sal'].forEach((k, i) => app.style.setProperty(k, ins[i] + 'px'));
+    const sc = Math.min(1, (innerWidth - 340 - 60) / w, (innerHeight - 60 - 60) / h);
+    Object.assign(device.style, { width: w + 'px', height: h + 'px', transform: `scale(${sc})` });
+    Object.assign(holder.style, { width: w * sc + 'px', height: h * sc + 'px' });
+    S.frameScale = +sc.toFixed(2);
+  } else {
+    const portraitNow = innerHeight > innerWidth;
+    const rot = document.getElementById('rotate');
+    rot.hidden = S.forceShow || portraitNow === !land;
+    document.getElementById('rotmsg').textContent = `Variant ${S.variant} is designed for ${land ? 'LANDSCAPE' : 'PORTRAIT'} — rotate the phone (turn off rotation lock).`;
+  }
+}
+
+// ===================== prototype chrome =====================
+const CONTROLS = [
+  ['drill', 'Drill', [['name', 'Name-this-fret'], ['find', 'Find-on-string'], ['heat', 'Heatmap']]],
+  ['profile', 'Guitar Profile', [['strat', 'Strat 22'], ['boden', 'Boden 24']]],
+  ['stage', 'Stage', [[1, '1 · frets 0–12'], [2, '2 · upper neck']]],
+  ['heat', 'Heatmap overlay', [[false, 'off'], [true, 'on']]],
+  ['spacing', 'Fret spacing', [['equal', 'equal'], ['real', 'real (12-TET)']]],
+  ['order', 'String order (horizontal necks)', [['tab', 'high E on top (tab)'], ['player', 'low E on top (player view)']]],
+];
+const panel = document.getElementById('panel');
+function renderChrome() {
+  const v = current(), m = S.measured;
+  document.getElementById('vlabel').textContent = `${v.key} — ${v.name}`;
+  const chip = document.getElementById('tapchip');
+  const c = m.fretCell;
+  chip.textContent = c ? `fret ${c.w}×${c.h}pt` : '—';
+  chip.className = 'chip ' + (c ? (Math.min(c.w, c.h) >= 44 ? 'ok' : 'bad') : '');
+  const seg = ([key, label, opts]) => `<h4>${label}</h4><div class="seg">${opts.map(([val, l]) =>
+    `<button data-k="${key}" data-v='${JSON.stringify(val)}' class="${S[key] === val ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const dump = {
+    variant: `${v.key} (${v.orient})`, profile: P().name, stage: S.stage, stageFrets: stageRange().join('–'),
+    drill: S.drill, heatOverlay: S.heat, spacing: S.spacing, order: S.order,
+    prompt: S.prompt && { ...S.prompt, note: S.prompt.pc !== undefined ? NOTE[S.prompt.pc] : NOTE[pcOf(S.prompt.s, S.prompt.f)] },
+    found: S.found, wrong: S.wrong, reveal: S.reveal, answered: S.answered,
+    tapTargets_pt: m, frameScale: framed ? S.frameScale : 'phone (1:1)',
+  };
+  const small = c && Math.min(c.w, c.h) < 44;
+  panel.innerHTML = `<b>PROTOTYPE controls</b> <span style="color:#888">(not part of the design)</span>
+    ${CONTROLS.map(seg).join('')}
+    <h4>Actions</h4><div class="seg"><button class="act" data-act="demo">Demo: all layers at once</button><button class="act" data-act="new">New Prompt</button></div>
+    <h4>State</h4>${small ? `<div class="warn">Fret cell below Apple's 44pt minimum</div>` : ''}<pre>${JSON.stringify(dump, null, 1)}</pre>
+    <div style="color:#888">Keys: ← → variant · n new Prompt · d demo</div>`;
+}
+
+function setVariant(k) {
+  S.variant = k;
+  const q = new URLSearchParams(location.search); q.set('variant', k);
+  history.replaceState(null, '', '?' + q + '#' + k);
+  layoutDevice(); render();
+}
+function cycle(d) {
+  const i = VARIANTS.findIndex(v => v.key === S.variant);
+  setVariant(VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length].key);
+}
+
+app.addEventListener('click', e => {
+  const cell = e.target.closest('.cell.tap');
+  if (cell) return onCellTap(+cell.dataset.s, +cell.dataset.f);
+  const b = e.target.closest('[data-pc]');
+  if (b) return onNoteTap(+b.dataset.pc);
+  if (e.target.closest('[data-next]')) { newPrompt(); render(); }
+});
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.k) {
+    S[b.dataset.k] = JSON.parse(b.dataset.v);
+    if (['drill', 'profile', 'stage'].includes(b.dataset.k)) { S.inspect = null; newPrompt(); }
+  } else if (b.dataset.act === 'demo') demoAllLayers();
+  else if (b.dataset.act === 'new') newPrompt();
+  render();
+});
+document.getElementById('prev').onclick = () => cycle(-1);
+document.getElementById('nextv').onclick = () => cycle(1);
+document.getElementById('gear').onclick = () => panel.classList.toggle('open');
+document.getElementById('hide').onclick = () => document.getElementById('bar').classList.toggle('min');
+document.getElementById('rotok').onclick = () => { S.forceShow = true; layoutDevice(); };
+addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  else if (e.key === 'ArrowRight') cycle(1);
+  else if (e.key === 'n') { newPrompt(); render(); }
+  else if (e.key === 'd') { demoAllLayers(); render(); }
+});
+addEventListener('resize', () => { layoutDevice(); render(); });
+
+newPrompt();
+layoutDevice();
+render();
+</script>
+</body>
+</html>
