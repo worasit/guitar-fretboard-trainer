@@ -16,6 +16,8 @@ type NeckProps = {
   /** Positions to mark. The neck only displays them; it never decides them. */
   positions?: readonly Position[];
   onTapPosition?: (position: Position) => void;
+  /** `compact` draws short cells for an overview strip. */
+  size?: 'regular' | 'compact';
 };
 
 const range = (from: number, to: number) =>
@@ -27,7 +29,9 @@ export function Neck({
   stringOrder = 'highOnTop',
   positions = [],
   onTapPosition,
+  size = 'regular',
 }: NeckProps) {
+  const compact = size === 'compact';
   const highToLow = range(1, profile.tuning.length);
   const strings = stringOrder === 'highOnTop' ? highToLow : highToLow.reverse();
   const isMarked = (position: Position) => positions.some((p) => samePosition(p, position));
@@ -45,11 +49,12 @@ export function Neck({
               <Fragment key={fret}>
                 <Pressable
                   accessibilityLabel={`String ${string}, fret ${fret}${marked ? ', marked' : ''}`}
+                  disabled={!onTapPosition}
                   onPress={() => onTapPosition?.({ string, fret })}
-                  style={[styles.cell, fret === 0 && styles.nutEdge]}
+                  style={[styles.cell, compact && styles.compactCell, fret === 0 && styles.nutEdge]}
                 >
                   <View style={[styles.string, { height: stringGauge(string) }]} />
-                  {marked && <View style={styles.marker} />}
+                  {marked && <View style={[styles.marker, compact && styles.compactMarker]} />}
                 </Pressable>
                 {fret === 0 && <View style={styles.nut} />}
               </Fragment>
@@ -62,7 +67,7 @@ export function Neck({
           const inlay = inlayAt(fret);
           return (
             <Fragment key={fret}>
-              <View style={styles.fretLabel}>
+              <View style={[styles.fretLabel, compact && styles.compactFretLabel]}>
                 {inlay && (
                   <View
                     accessibilityLabel={`Inlay at fret ${fret}${inlay.double ? ', double' : ''}`}
@@ -72,7 +77,7 @@ export function Neck({
                     {inlay.double && <View style={styles.dot} />}
                   </View>
                 )}
-                <Text style={styles.fretNumber}>{fret}</Text>
+                {!compact && <Text style={styles.fretNumber}>{fret}</Text>}
               </View>
               {fret === 0 && <View style={styles.nutSpacer} />}
             </Fragment>
@@ -101,12 +106,15 @@ const styles = StyleSheet.create({
     borderRightWidth: 2,
     borderRightColor: '#b8b8b8',
   },
+  compactCell: { height: 12, borderRightWidth: 1 },
   nutEdge: { borderRightColor: '#3a3a3a' },
   nut: { width: NUT_EXTRA_WIDTH, backgroundColor: '#3a3a3a' },
   nutSpacer: { width: NUT_EXTRA_WIDTH },
   string: { position: 'absolute', left: 0, right: 0, backgroundColor: '#6b6b6b' },
   marker: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#1f6feb' },
+  compactMarker: { width: 10, height: 10, borderRadius: 5 },
   fretLabel: { flex: 1, height: 28, alignItems: 'center', justifyContent: 'flex-end' },
+  compactFretLabel: { height: 10 },
   inlay: { flexDirection: 'row', gap: 3, marginBottom: 2 },
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: '#8a8a8a' },
   fretNumber: { fontSize: 10, color: '#6b6b6b' },
