@@ -20,7 +20,8 @@ type Props = { engine: PracticeEngine; profile: GuitarProfile };
 
 /** Portrait Name-this-fret: overview strip, zoom, and 12 note buttons. Judging stays in the engine. */
 export function NameThisFretScreen({ engine, profile }: Props) {
-  const { prompt, feedback } = useSyncExternalStore(engine.subscribe, engine.getState);
+  const { prompt, feedback: anyFeedback } = useSyncExternalStore(engine.subscribe, engine.getState);
+  const feedback = anyFeedback?.direction === 'name' ? anyFeedback : null;
 
   useEffect(() => {
     engine.start();

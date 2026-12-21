@@ -29,9 +29,19 @@ export interface Player {
   play(sound: Sound): Promise<void>;
 }
 
+/** The guitarist's app-wide settings. */
+export type Settings = {
+  /** Every Prompt uses the Tap Input Method. */
+  readonly silentMode: boolean;
+};
+
+export const DEFAULT_SETTINGS: Settings = { silentMode: false };
+
 export interface Store {
   recordAttempt(attempt: Attempt): void;
   attempts(): readonly Attempt[];
+  settings(): Settings;
+  saveSettings(settings: Settings): void;
 }
 
 export interface Clock {
