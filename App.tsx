@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import { type Position, STRAT } from './src/instrument/guitarProfile';
+import { type Position, samePosition, STRAT } from './src/instrument/guitarProfile';
 import { type FretRange, Neck, type StringOrder } from './src/neck/Neck';
 
 const STAGE_1: FretRange = { from: 0, to: 12 };
@@ -16,8 +16,8 @@ export default function App() {
 
   const toggleTapped = (position: Position) =>
     setTapped((current) =>
-      current.some((p) => p.string === position.string && p.fret === position.fret)
-        ? current.filter((p) => p.string !== position.string || p.fret !== position.fret)
+      current.some((p) => samePosition(p, position))
+        ? current.filter((p) => !samePosition(p, position))
         : [...current, position],
     );
 

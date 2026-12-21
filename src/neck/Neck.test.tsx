@@ -46,7 +46,7 @@ describe('Neck', () => {
     ]);
   });
 
-  it('puts low E on top when asked (player\'s view)', async () => {
+  it("puts low E on top when asked (player's view)", async () => {
     await render(<Neck profile={STRAT} stringOrder="lowOnTop" />);
 
     expect(rowOrder()).toEqual([
@@ -79,10 +79,9 @@ describe('Neck', () => {
       />,
     );
 
-    expect(screen.getAllByLabelText(/, marked$/).map((cell) => cell.props.accessibilityLabel)).toEqual([
-      'String 1, fret 0, marked',
-      'String 6, fret 5, marked',
-    ]);
+    expect(
+      screen.getAllByLabelText(/, marked$/).map((cell) => cell.props.accessibilityLabel),
+    ).toEqual(['String 1, fret 0, marked', 'String 6, fret 5, marked']);
   });
 
   const inlays = () =>

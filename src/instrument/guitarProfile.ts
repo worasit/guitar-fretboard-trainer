@@ -8,6 +8,9 @@ export type Position = {
   readonly fret: number;
 };
 
+export const samePosition = (a: Position, b: Position) =>
+  a.string === b.string && a.fret === b.fret;
+
 export type Inlay = {
   readonly fret: number;
   readonly double: boolean;
