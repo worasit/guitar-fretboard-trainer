@@ -43,7 +43,7 @@ An ordered step within a Level with its own content and its own mastery gate; ma
 _Avoid_: Sub-level, tier, step, phase
 
 **Mastery**:
-The state of a Stage once at least 90% of its Items are correct on recent Attempts and the median response time is under the threshold (2 seconds by default, tunable per Drill and Input Method).
+The state of a Stage once at least 90% of its Items are correct on recent Attempts and the median response time is under the threshold (2 seconds by default, tunable per Drill and Input Method). An Item counts only once it has a correct Attempt on a later day than its first Attempt.
 _Avoid_: Completion, passing, done
 
 **Direction**:

@@ -28,8 +28,9 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
 ## 3. Learning model
 
 - **Adaptive mastery** with spaced repetition per *item* (e.g. "F♯ on string 3", "hear ♭7 in major").
-- Item Strength uses **accuracy + response time**.
+- Item Strength uses **accuracy + response time**. In v0.1, Tap and Play Attempts are weighted equally. Every Attempt records its Input Method, so weighting can be added later.
 - **A Stage reaches Mastery** when ≥ **90%** of its items are correct on recent attempts **and** median response is **< 2 s** (default; tunable **per Drill × Input Method**, since playing a note takes longer than tapping one).
+- **Spaced gate:** an Item counts toward Mastery only after it has a correct Attempt on a later calendar day than its first Attempt. One massed session can't earn Mastery.
 - **Free Practice** mode with filters (strings, fret range, level).
 - **Heatmap** of weak spots on the fretboard. It uses a colour-blind-safe sequential palette, not red→green, with a legend. Red and green are reserved for right/wrong answer feedback.
 - On a wrong answer: show the correct position(s) and replay the prompt.
