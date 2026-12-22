@@ -1,12 +1,12 @@
 import { StyleSheet, Text } from 'react-native';
 
-import type { Stage } from '../engine/curriculum';
+import { fretboardLevelTitle, type Stage } from '../engine/curriculum';
 
 /** News that the last Attempt mastered a Stage. */
 export function MasteredBanner({ stage }: { stage: Stage }) {
   return (
     <Text accessibilityLiveRegion="assertive" style={styles.banner}>
-      {`★ Level ${stage.level} Stage ${stage.stage} mastered`}
+      {`★ ${fretboardLevelTitle(stage.level)} · Stage ${stage.stage} mastered`}
     </Text>
   );
 }
