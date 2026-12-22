@@ -1,14 +1,16 @@
 import { type GuitarProfile, type Position, samePosition } from '../instrument/guitarProfile';
 import {
   fretboardProgress,
+  sameStage,
   type Stage,
   stageItems,
   stagePositions,
   stagesToClear,
+  unlockedStages,
 } from './curriculum';
 import { pickItem } from './learning';
 import type { Ports } from './ports';
-import type { Attempt, Direction, Item, Prompt } from './practice';
+import type { Attempt, Direction, Prompt } from './practice';
 import { midiAt } from './fretboard';
 import { parseNote, type PitchClass, pitchClassOf } from './theory';
 
@@ -37,8 +39,8 @@ export type Feedback = NameFeedback | FindFeedback;
 
 export type EngineState = {
   /**
-   * The Stage Prompts come from: the first one on the Track not yet Cleared.
-   * It moves on with the next Prompt, so feedback is always shown on the Stage it was asked in.
+   * Where the guitarist is: the first Stage on the Track not yet Cleared. Prompts come
+   * from it and every Stage before it; each Prompt carries its own. It moves on with the next Prompt.
    */
   readonly stage: Stage;
   /** The furthest Stage the last Attempt just Cleared, until the next Prompt. */
@@ -79,9 +81,14 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
   clearEarnedStages();
   const progress = fretboardProgress(profile, attempts, cleared);
   let nextStage = progress.stage;
-  // The current Stage's Positions and Items, rebuilt only when the Stage moves on.
-  let positions = stagePositions(profile, progress.stage);
-  let items = stageItems(profile, progress.stage);
+  // Every Unlocked Stage's Items, each mapped to its Stage. Rebuilt only when the Stage moves on.
+  const stagesByItem = (current: Stage) =>
+    new Map(
+      unlockedStages(profile, current).flatMap((stage) =>
+        stageItems(profile, stage).map((item) => [item, stage] as const),
+      ),
+    );
+  let stageByItem = stagesByItem(progress.stage);
   let state: EngineState = {
     stage: progress.stage,
     clearedStage: null,
@@ -97,14 +104,17 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
     listeners.forEach((listener) => listener());
   };
 
-  // The Scheduler picks from the Stage's Items for this Drill, never repeating the
-  // last Position — and for Find, never the last string, so strings interleave.
+  // The Scheduler picks from every Unlocked Stage's Items for this Drill, never repeating
+  // the last Position — and for Find, never the last string, so strings interleave.
   const pickNextItem = () => {
     const last = state.prompt?.item.position;
     const repeats = (p: Position) =>
       last !== undefined && (drill === 'find' ? p.string === last.string : samePosition(p, last));
-    const candidates = items.filter((item) => item.direction === drill && !repeats(item.position));
-    return pickItem(candidates, attempts, clock.now());
+    const candidates = [...stageByItem.keys()].filter(
+      (item) => item.direction === drill && !repeats(item.position),
+    );
+    const item = pickItem(candidates, attempts, clock.now());
+    return { item, stage: stageByItem.get(item)! };
   };
 
   /**
@@ -125,18 +135,17 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
   };
 
   const showNextPrompt = () => {
-    if (nextStage.stage !== state.stage.stage) {
-      positions = stagePositions(profile, nextStage);
-      items = stageItems(profile, nextStage);
+    if (!sameStage(nextStage, state.stage)) {
+      stageByItem = stagesByItem(nextStage);
       state = { ...state, stage: nextStage };
     }
-    const item = pickNextItem();
+    const { item, stage } = pickNextItem();
     // Name-this-fret is always answered on screen; Find is played unless Silent Mode is on.
     const inputMethod = drill === 'name' || store.settings().silentMode ? 'tap' : 'play';
     setState({
       ...state,
       clearedStage: null,
-      prompt: { item, inputMethod, shownAt: clock.now() },
+      prompt: { item, stage, inputMethod, shownAt: clock.now() },
       feedback: null,
     });
     if (drill === 'find') cancelTimeout = clock.setTimeout(() => judgeFind(null), FIND_TIMEOUT_MS);
@@ -163,10 +172,10 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
     scheduleNextPrompt(correct);
   };
 
-  /** The Stage Positions on the prompted string that sound the prompted note. */
-  const findablePositions = ({ position }: Item) => {
+  /** The Positions of the Prompt's Stage on the prompted string that sound the prompted note. */
+  const findablePositions = ({ item: { position }, stage }: Prompt) => {
     const note = pitchClassOf(midiAt(profile, position));
-    return positions.filter(
+    return stagePositions(profile, stage).filter(
       (p) => p.string === position.string && pitchClassOf(midiAt(profile, p)) === note,
     );
   };
@@ -175,7 +184,7 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
     const { prompt, feedback } = state;
     if (!prompt || feedback) return;
     cancelTimeout?.();
-    const positions = findablePositions(prompt.item);
+    const positions = findablePositions(prompt);
     const correct = tapped !== null && positions.some((p) => samePosition(p, tapped));
     const responseMs = clock.now() - prompt.shownAt;
     record({
