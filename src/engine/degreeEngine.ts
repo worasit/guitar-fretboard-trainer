@@ -1,5 +1,5 @@
 import { cadenceTonicMidi, DEGREES_STAGE_1, type EarItem, type EarStage, earStageItems, targetMidi } from './ear';
-import { pickItem } from './learning';
+import { drawItem } from './learning';
 import type { Ports } from './ports';
 import { FEEDBACK_MS } from './practiceEngine';
 import { type Degree, cadence, majorKeyName, PITCH_CLASSES, pitchClassOf } from './theory';
@@ -37,7 +37,7 @@ export type DegreeEngineState = {
 
 type DegreeEngineOptions = {
   ports: Ports;
-  /** Picks keys and octaves; injectable so tests can pin them. */
+  /** Picks Items, keys and octaves; injectable so tests can pin them. */
   random?: () => number;
 };
 
@@ -82,16 +82,11 @@ export function createDegreeEngine({ ports, random = Math.random }: DegreeEngine
     return true;
   };
 
-  // The Scheduler picks among the Stage's Items, never the last one twice running;
+  // The same Item may come up twice running, so the last Degree gives nothing away;
   // the key changes every Prompt, so no two Cadences in a row sound alike.
   const showNextPrompt = async () => {
     const last = state.prompt;
-    const item = pickItem(
-      items.filter((i) => i !== last?.item),
-      attempts,
-      clock.now(),
-      random,
-    );
+    const item = drawItem(items, attempts, clock.now(), random);
     const keys = PITCH_CLASSES.filter((pc) => last === null || pc !== pitchClassOf(last.tonicMidi));
     const tonicMidi = cadenceTonicMidi(keys[Math.floor(random() * keys.length)]);
     const prompt: DegreePrompt = {

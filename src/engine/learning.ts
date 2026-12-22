@@ -126,7 +126,7 @@ const dueAt = (attempts: readonly Attempt[]) => {
 };
 
 /**
- * The Scheduler: picks the next Item from `candidates`. Due Items come first,
+ * The Fretboard Track's Scheduler: picks the next Item from `candidates`. Due Items come first,
  * most overdue first; otherwise the weakest, with never-attempted Items at
  * Strength 0. Ties are broken with `random`.
  */
@@ -148,4 +148,28 @@ export function pickItem<T extends Pick<Item, 'id'>>(
   const best = Math.min(...ranked.map((r) => r.rank));
   const tied = ranked.filter((r) => r.rank === best);
   return tied[Math.floor(random() * tied.length)].item;
+}
+
+/** The Ear Track never makes one Item more than this many times as likely as another. */
+const MAX_LEAN = 2;
+
+/**
+ * The Ear Track's Scheduler: draws the next Item from `candidates` at random, leaning
+ * towards due and weak Items, but never so far that guessing beats listening (ADR 0004).
+ */
+export function drawItem<T extends Pick<Item, 'id'>>(
+  candidates: readonly T[],
+  attempts: readonly Attempt[],
+  now: number,
+  random: () => number,
+): T {
+  const attemptsOf = byItem(attempts);
+  const weights = candidates.map(({ id }) => {
+    const own = attemptsOf(id);
+    const due = dueAt(own);
+    return due !== null && due <= now ? MAX_LEAN : MAX_LEAN - (MAX_LEAN - 1) * strength(own);
+  });
+  let left = random() * weights.reduce((sum, w) => sum + w, 0);
+  const drawn = weights.findIndex((w) => (left -= w) < 0);
+  return candidates.at(drawn)!; // rounding can leave none drawn (-1), which is the last one
 }

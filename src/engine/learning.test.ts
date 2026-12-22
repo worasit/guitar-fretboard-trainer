@@ -1,4 +1,4 @@
-import { pickItem, stageMastery, strength } from './learning';
+import { drawItem, pickItem, stageMastery, strength } from './learning';
 import type { Attempt, Direction, Item } from './practice';
 
 /** Local time on a December 2026 day, so calendar-day rules hold in any timezone. */
@@ -152,6 +152,46 @@ describe('Scheduler', () => {
   it('breaks ties at random', () => {
     expect(pickItem([a, b], [], on(1), () => 0)).toBe(a);
     expect(pickItem([a, b], [], on(1), () => 0.99)).toBe(b);
+  });
+});
+
+describe('Ear Track Scheduler', () => {
+  const [one, three, five] = ['1', '3', '5'].map((d) => ({ id: `ear/L7A/major/d${d}` }));
+  const degrees = [one, three, five];
+  const now = on(1, 12);
+
+  /** How many of 1,000 evenly spread random numbers draw each Degree. */
+  const shares = (attempts: readonly Attempt[], at = now) => {
+    const counts = new Map(degrees.map((d) => [d.id, 0]));
+    for (let i = 0; i < 1_000; i++) {
+      const { id } = drawItem(degrees, attempts, at, () => (i + 0.5) / 1_000);
+      counts.set(id, counts.get(id)! + 1);
+    }
+    return degrees.map((d) => counts.get(d.id)!);
+  };
+
+  const fast = (item: { id: string }) => attempt({ itemId: item.id });
+
+  it('draws evenly while no Degree has been attempted', () => {
+    expect(shares([])).toEqual([333, 334, 333]);
+  });
+
+  it('draws a missed Degree twice as often as one known well', () => {
+    const missed = attempt({ itemId: five.id, correct: false });
+
+    expect(shares([fast(one), fast(three), missed])).toEqual([250, 250, 500]);
+  });
+
+  it('leans towards a slow Degree in proportion to its Strength', () => {
+    const slow = attempt({ itemId: five.id, responseMs: 4_000 }); // Strength 0.5, so weight 1.5
+
+    expect(shares([fast(one), fast(three), slow])).toEqual([286, 285, 429]);
+  });
+
+  it('draws a well-known Degree twice as often once its review day comes', () => {
+    const reviewed = [one, three].flatMap((d) => [fast(d), attempt({ itemId: d.id, at: on(2) })]);
+
+    expect(shares([...reviewed, fast(five)], on(3))).toEqual([250, 250, 500]);
   });
 });
 
