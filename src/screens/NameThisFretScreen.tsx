@@ -5,7 +5,7 @@ import type { PracticeEngine } from '../engine/practiceEngine';
 import { PITCH_CLASSES, spellingsOf } from '../engine/theory';
 import type { GuitarProfile } from '../instrument/guitarProfile';
 import { type FretRange, Neck } from '../neck/Neck';
-import { MasteredBanner } from './MasteredBanner';
+import { ClearedBanner } from './ClearedBanner';
 
 /** Frets shown in the zoom around the highlighted Position. */
 const ZOOM_FRETS = 5;
@@ -21,7 +21,7 @@ type Props = { engine: PracticeEngine; profile: GuitarProfile };
 
 /** Portrait Name-this-fret: overview strip, zoom, and 12 note buttons. Judging stays in the engine. */
 export function NameThisFretScreen({ engine, profile }: Props) {
-  const { masteredStage, prompt, feedback: anyFeedback } = useSyncExternalStore(
+  const { clearedStage, prompt, feedback: anyFeedback } = useSyncExternalStore(
     engine.subscribe,
     engine.getState,
   );
@@ -45,7 +45,7 @@ export function NameThisFretScreen({ engine, profile }: Props) {
         positions={[position]}
       />
 
-      {masteredStage && <MasteredBanner stage={masteredStage} />}
+      {clearedStage && <ClearedBanner stage={clearedStage} />}
       <View style={styles.feedback}>
         {feedback ? (
           <Text

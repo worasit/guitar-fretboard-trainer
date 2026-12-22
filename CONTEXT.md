@@ -35,16 +35,24 @@ One of the two parallel learning paths: the Fretboard Track (Levels 1–6) or th
 _Avoid_: Path, course, mode
 
 **Level**:
-A named step of a Track's curriculum (e.g. Level 1 Notes, Level 7A Degrees). A Level is mastered when its final Stage is mastered.
+A named step of a Track's curriculum (e.g. Level 1 Notes, Level 7A Degrees). A Level is Cleared when its final Stage is Cleared.
 _Avoid_: Lesson, module, unit
 
 **Stage**:
-An ordered step within a Level with its own content and its own mastery gate; mastering it unlocks the next Stage. Mastery belongs to the guitarist, not to a Guitar Profile.
+An ordered step within a Level with its own content and its own mastery gate; once it is Cleared, the next Stage is Unlocked. Mastery belongs to the guitarist, not to a Guitar Profile.
 _Avoid_: Sub-level, tier, step, phase
 
 **Mastery**:
-The state of a Stage once at least 90% of its Items are correct on recent Attempts and the median response time is under the threshold (2 seconds by default, tunable per Drill and Input Method). An Item counts only once it has a correct Attempt on a later day than its first Attempt.
+The live state of a Stage while at least 90% of its Items are correct on recent Attempts and the median response time is under the threshold (2 seconds by default, tunable per Drill and Input Method). An Item counts only once it has a correct Attempt on a later day than its first Attempt. Mastery can be lost again; what it earns cannot.
 _Avoid_: Completion, passing, done
+
+**Cleared**:
+A Stage is Cleared the first time it reaches Mastery while Unlocked; it stays Cleared even if that Mastery is later lost. Like Mastery, it belongs to the guitarist, so it holds on every Guitar Profile.
+_Avoid_: Completed, finished, mastered (when meaning the permanent milestone)
+
+**Unlock**:
+The opening of a Stage to Sessions: each Track's first Stage is always Unlocked, and every other Stage is Unlocked once the Stage before it on the same Track is Cleared (a Level's first Stage follows the previous Level's final Stage). The two Tracks never wait for each other. A Stage that reached Mastery before its Unlock is Cleared the moment it is Unlocked, so Unlocks can follow one another at once.
+_Avoid_: Progress, current stage (when meaning what has been opened)
 
 **Direction**:
 Which way a fretboard fact is recalled: **Name** (see a Position, say its note) or **Find** (know a note, put a finger on its Position).
@@ -77,7 +85,7 @@ One concrete question for one Item, shown or played to the guitarist.
 _Avoid_: Question, challenge, card
 
 **Session**:
-A roughly 10-minute practice the app builds from the guitarist's weakest and most overdue Items, mixing both Tracks.
+A roughly 10-minute practice the app builds from the guitarist's weakest and most overdue Items in every Unlocked Stage, mixing both Tracks.
 _Avoid_: Daily session, lesson, workout
 
 **Free Practice**:

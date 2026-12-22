@@ -2,8 +2,8 @@ import { StyleSheet, Text } from 'react-native';
 
 import { fretboardLevelTitle, type Stage } from '../engine/curriculum';
 
-/** News that the last Attempt mastered a Stage. */
-export function MasteredBanner({ stage }: { stage: Stage }) {
+/** News that the last Attempt Cleared a Stage: it has just reached Mastery for the first time. */
+export function ClearedBanner({ stage }: { stage: Stage }) {
   return (
     <Text accessibilityLiveRegion="assertive" style={styles.banner}>
       {`★ ${fretboardLevelTitle(stage.level)} · Stage ${stage.stage} mastered`}

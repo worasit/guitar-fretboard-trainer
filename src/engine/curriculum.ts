@@ -1,5 +1,6 @@
 import type { GuitarProfile, Position } from '../instrument/guitarProfile';
 import { stageMastery, type StageMastery } from './learning';
+import type { StageClear } from './ports';
 import type { Attempt, Direction, Item } from './practice';
 
 /** One Stage of a Fretboard Level: its own fret range and its own Mastery gate. */
@@ -53,22 +54,44 @@ export const stageItems = (profile: GuitarProfile, stage: Stage): Item[] =>
 
 export type TrackProgress = { readonly stage: Stage } & StageMastery;
 
+/** Whether a Fretboard Stage is among these Clears. */
+const isCleared = ({ level, stage }: Stage, cleared: readonly StageClear[]) =>
+  cleared.some((c) => c.track === 'fretboard' && c.level === level && c.stage === stage);
+
 /**
- * Where the guitarist is on the Fretboard Track: the first Stage not yet
- * mastered (or the last Stage, once all are), with its Mastery.
+ * Where the guitarist is on the Fretboard Track: the first Stage neither
+ * Cleared nor mastered (or the last Stage, once all are), with its Mastery.
+ * A Cleared Stage stays behind the guitarist even when its Mastery slips (ADR 0003).
  */
 export function fretboardProgress(
   profile: GuitarProfile,
   attempts: readonly Attempt[],
+  cleared: readonly StageClear[],
 ): TrackProgress {
   const stages = level1Stages(profile);
   for (const stage of stages) {
     const mastery = stageMastery(stageItems(profile, stage), attempts);
-    if (!mastery.mastered || stage === stages.at(-1)) return { stage, ...mastery };
+    const behind = isCleared(stage, cleared) || mastery.mastered;
+    if (!behind || stage === stages.at(-1)) return { stage, ...mastery };
   }
   throw new Error('Level 1 has no Stages');
 }
 
-/** How many Stages, counted from the first, the guitarist has mastered. */
-export const stagesMastered = (profile: GuitarProfile, { stage, mastered }: TrackProgress) =>
-  level1Stages(profile).findIndex((s) => s.stage === stage.stage) + (mastered ? 1 : 0);
+/**
+ * The Stages these Attempts now Clear, in order: each one Unlocked (the first,
+ * or the one after a Cleared Stage), not yet Cleared, and at Mastery. One that
+ * reached Mastery before its Unlock clears with the Stage before it (ADR 0003).
+ */
+export function stagesToClear(
+  profile: GuitarProfile,
+  attempts: readonly Attempt[],
+  cleared: readonly StageClear[],
+): Stage[] {
+  const clearing: Stage[] = [];
+  for (const stage of level1Stages(profile)) {
+    if (isCleared(stage, cleared)) continue;
+    if (!stageMastery(stageItems(profile, stage), attempts).mastered) break;
+    clearing.push(stage);
+  }
+  return clearing;
+}

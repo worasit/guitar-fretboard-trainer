@@ -8,7 +8,7 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
 
 - **Personal-first, local-first.** No accounts, no backend, no analytics. Progress lives on the device.
 - Code stays clean enough to grow into a product later (sync, payments, Android) without rewrites.
-- **"Hero" = all 7 levels mastered**, with Level 7 as the crucial target.
+- **"Hero" = all 7 levels Cleared**, with Level 7 as the crucial target.
 
 ## 2. Curriculum — two parallel tracks
 
@@ -18,7 +18,7 @@ A mobile app that takes a guitarist from zero to pro-level fretboard fluency —
 | **Ear** | 7A Degrees (single notes) → 7B Melodies → 7C Progressions |
 
 - **Sessions:** ~10 minutes, **50/50 fretboard/ear** by default (configurable).
-- **Cross-track gating:** an ear drill only asks you to *play* in fret ranges the fretboard track has reached; otherwise you answer by tapping a degree button.
+- **Cross-track gating:** an ear drill only asks you to *play* in fret ranges of Fretboard Stages already Cleared; otherwise you answer by tapping a degree button.
 - **Ear training is functional by default:** each drill first establishes a key (I–IV–V–I cadence or drone), and answers are heard as scale degrees.
   - **7A** — single note → play it (degree revealed, e.g. "♭7 in G"). Stages: 1 degrees 1‑3‑5 → 2 all diatonic → 3 chromatic → 4 exact octave.
   - **7B** — 2–8 note melody in key → play it back. Diatonic first, chromatic later; length adapts.

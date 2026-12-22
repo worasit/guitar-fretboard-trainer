@@ -40,4 +40,31 @@ describe.each(adapters)('%s honours the Store contract', (_name, createStore) =>
 
     expect(store.settings()).toEqual({ silentMode: true });
   });
+
+  it('starts with no Stage Cleared', () => {
+    const store = createStore();
+
+    expect(store.cleared()).toEqual([]);
+  });
+
+  it('reads back each Stage it Cleared, in the order they were Cleared', () => {
+    const store = createStore();
+
+    store.clearStage({ track: 'fretboard', level: 1, stage: 1, at: 1_766_300_000_000 });
+    store.clearStage({ track: 'fretboard', level: 1, stage: 2, at: 1_766_400_000_000 });
+
+    expect(store.cleared()).toEqual([
+      { track: 'fretboard', level: 1, stage: 1, at: 1_766_300_000_000 },
+      { track: 'fretboard', level: 1, stage: 2, at: 1_766_400_000_000 },
+    ]);
+  });
+
+  it('keeps the first Clear of a Stage: Clearing it again changes nothing', () => {
+    const store = createStore();
+
+    store.clearStage({ track: 'fretboard', level: 1, stage: 1, at: 1_766_300_000_000 });
+    store.clearStage({ track: 'fretboard', level: 1, stage: 1, at: 1_766_400_000_000 });
+
+    expect(store.cleared()).toEqual([{ track: 'fretboard', level: 1, stage: 1, at: 1_766_300_000_000 }]);
+  });
 });

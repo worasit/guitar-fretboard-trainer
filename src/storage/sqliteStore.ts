@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type Settings, type Store } from '../engine/ports';
+import { DEFAULT_SETTINGS, type Settings, type StageClear, type Store } from '../engine/ports';
 import type { Attempt, InputMethod } from '../engine/practice';
 import { migrate } from './migrations';
 import type { SqlDatabase } from './sqlDatabase';
@@ -44,6 +44,19 @@ export class SqliteStore implements Store {
           inputMethod: row.input_method,
         }),
       );
+  }
+
+  clearStage(clear: StageClear) {
+    this.db.run('INSERT OR IGNORE INTO stage_clears (track, level, stage, at) VALUES (?, ?, ?, ?)', [
+      clear.track,
+      clear.level,
+      clear.stage,
+      clear.at,
+    ]);
+  }
+
+  cleared() {
+    return this.db.all<StageClear>('SELECT track, level, stage, at FROM stage_clears ORDER BY rowid');
   }
 
   /** Stored values over the defaults; a value from an older or newer app falls back to its default. */
