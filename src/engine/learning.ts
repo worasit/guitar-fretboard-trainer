@@ -1,6 +1,10 @@
 import type { Attempt, Direction, InputMethod, Item } from './practice';
 
-const byTime = (attempts: readonly Attempt[]) => [...attempts].sort((a, b) => a.at - b.at);
+/** Attempts in time order; the Store already keeps them so, which skips the copy and sort. */
+const byTime = (attempts: readonly Attempt[]) =>
+  attempts.every((a, i) => i === 0 || attempts[i - 1].at <= a.at)
+    ? attempts
+    : [...attempts].sort((a, b) => a.at - b.at);
 
 /** Attempts grouped by Item id, in one pass over the history. */
 const byItem = (attempts: readonly Attempt[]) => {
@@ -89,7 +93,9 @@ export function stageMastery(items: readonly Item[], attempts: readonly Attempt[
     if (!latest) continue;
     counted++;
     const group = `${item.direction}/${latest.inputMethod}`;
-    responses.set(group, [...(responses.get(group) ?? []), latest.responseMs]);
+    const ms = responses.get(group);
+    if (ms) ms.push(latest.responseMs);
+    else responses.set(group, [latest.responseMs]);
   }
   const fastEnough = [...responses].every(([group, ms]) => {
     const [direction, inputMethod] = group.split('/') as [Direction, InputMethod];

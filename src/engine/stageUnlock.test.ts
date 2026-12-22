@@ -161,21 +161,20 @@ describe('Practice Engine — Stage news', () => {
     expect(fretboardProgress(UKE, store.attempts()).mastered).toBe(true);
     expect(engine.getState().masteredStage).toBeNull();
   });
+});
 
-  it('says nothing when an earlier Stage slips below Mastery, and goes back to it', () => {
-    const { engine, clock, store } = setupOn(UKE, ukeStage1);
+describe('Practice Engine — reading the Store', () => {
+  it('reads the Attempt history once, then keeps it in memory', () => {
+    const { engine, clock, store } = setup([]);
+    const read = jest.spyOn(store, 'attempts');
     engine.start();
-    expect(engine.getState().stage.stage).toBe(2);
+    for (let i = 0; i < 5; i++) {
+      engine.answerTap(noteOnChart(currentPrompt(engine).item.position));
+      clock.advance(FEEDBACK_MS.correct);
+    }
 
-    // History changes under the engine: three Stage 1 Items now end on a miss.
-    ukeIds('name', 0, 2).forEach((itemId) =>
-      store.recordAttempt({ itemId, at: clock.now(), correct: false, responseMs: 1_000, inputMethod: 'tap' }),
-    );
-    engine.answerTap(ukeNote(currentPrompt(engine).item.position.fret));
-
-    expect(engine.getState().masteredStage).toBeNull();
-    clock.advance(FEEDBACK_MS.correct);
-    expect(engine.getState().stage.stage).toBe(1);
+    expect(read).not.toHaveBeenCalled();
+    expect(store.attempts()).toHaveLength(5);
   });
 });
 

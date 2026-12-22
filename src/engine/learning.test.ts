@@ -32,6 +32,12 @@ describe('Strength', () => {
     expect(strength([...recent, attempt({ at: on(9), correct: false })])).toBe(0.8);
   });
 
+  it('reads Attempts in time order, whatever order they come in', () => {
+    const recent = [1, 2, 3, 4].map((d) => attempt({ at: on(d) }));
+    const miss = attempt({ at: on(9), correct: false });
+    expect(strength([miss, ...recent])).toBe(strength([...recent, miss]));
+  });
+
   it('weighs Tap and Play Attempts equally', () => {
     const tapped = [attempt({ responseMs: 3_000 }), attempt({ at: on(2), correct: false })];
     const played = tapped.map((a) => ({ ...a, inputMethod: 'play' as const }));

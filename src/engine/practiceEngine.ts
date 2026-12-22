@@ -63,10 +63,15 @@ export const FIND_TIMEOUT_MS = 8000;
 
 export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineOptions) {
   const { clock, store } = ports;
-  const progress = fretboardProgress(profile, store.attempts());
+  // The history is read once; the engine appends each Attempt it records.
+  const attempts = [...store.attempts()];
+  const progress = fretboardProgress(profile, attempts);
   // Stage news fires only past the furthest Stage mastered so far, never on regaining one.
   let furthestMastered = stagesMastered(profile, progress);
   let nextStage = progress.stage;
+  // The current Stage's Positions and Items, rebuilt only when the Stage moves on.
+  let positions = stagePositions(profile, progress.stage);
+  let items = stageItems(profile, progress.stage);
   let state: EngineState = {
     stage: progress.stage,
     masteredStage: null,
@@ -88,10 +93,8 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
     const last = state.prompt?.item.position;
     const repeats = (p: Position) =>
       last !== undefined && (drill === 'find' ? p.string === last.string : samePosition(p, last));
-    const candidates = stageItems(profile, state.stage).filter(
-      (item) => item.direction === drill && !repeats(item.position),
-    );
-    return pickItem(candidates, store.attempts(), clock.now());
+    const candidates = items.filter((item) => item.direction === drill && !repeats(item.position));
+    return pickItem(candidates, attempts, clock.now());
   };
 
   /**
@@ -100,7 +103,8 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
    */
   const record = (attempt: Attempt) => {
     store.recordAttempt(attempt);
-    const now = fretboardProgress(profile, store.attempts());
+    attempts.push(attempt);
+    const now = fretboardProgress(profile, attempts);
     const mastered = stagesMastered(profile, now);
     if (mastered > furthestMastered) {
       state = { ...state, masteredStage: level1Stages(profile)[mastered - 1] };
@@ -115,7 +119,11 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
   };
 
   const showNextPrompt = () => {
-    state = { ...state, stage: nextStage };
+    if (nextStage.stage !== state.stage.stage) {
+      positions = stagePositions(profile, nextStage);
+      items = stageItems(profile, nextStage);
+      state = { ...state, stage: nextStage };
+    }
     const item = pickNextItem();
     // Name-this-fret is always answered on screen; Find is played unless Silent Mode is on.
     const inputMethod = drill === 'name' || store.settings().silentMode ? 'tap' : 'play';
@@ -152,7 +160,7 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
   /** The Stage Positions on the prompted string that sound the prompted note. */
   const findablePositions = ({ position }: Item) => {
     const note = pitchClassOf(midiAt(profile, position));
-    return stagePositions(profile, state.stage).filter(
+    return positions.filter(
       (p) => p.string === position.string && pitchClassOf(midiAt(profile, p)) === note,
     );
   };
