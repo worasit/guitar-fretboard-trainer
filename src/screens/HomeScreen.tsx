@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { fretboardProgress } from '../engine/curriculum';
+import { fretboardLevelTitle, fretboardProgress } from '../engine/curriculum';
 import type { Store } from '../engine/ports';
 import type { Direction } from '../engine/practice';
 import type { GuitarProfile } from '../instrument/guitarProfile';
@@ -12,7 +12,7 @@ type Props = { profile: GuitarProfile; store: Store; onPickDrill: (drill: Direct
 export function HomeScreen({ profile, store, onPickDrill }: Props) {
   const [silentMode, setSilentMode] = useState(() => store.settings().silentMode);
   const progress = useMemo(() => fretboardProgress(profile, store.attempts()), [profile, store]);
-  const { stage, frets } = progress.stage;
+  const { level, stage, frets } = progress.stage;
 
   const toggleSilentMode = (on: boolean) => {
     store.saveSettings({ ...store.settings(), silentMode: on });
@@ -26,7 +26,7 @@ export function HomeScreen({ profile, store, onPickDrill }: Props) {
       <View style={styles.track}>
         <Text style={styles.trackName}>Fretboard Track</Text>
         <Text style={styles.label}>
-          {`Level 1 Notes · Stage ${stage} (frets ${frets.from}–${frets.to})`}
+          {`${fretboardLevelTitle(level)} · Stage ${stage} (frets ${frets.from}–${frets.to})`}
         </Text>
         <Text style={styles.hint}>
           {progress.mastered

@@ -9,6 +9,19 @@ export type Stage = {
   readonly frets: { readonly from: number; readonly to: number };
 };
 
+/** The Fretboard Track's Levels by number, named as in the spec. */
+const FRETBOARD_LEVEL_NAMES: Record<number, string> = {
+  1: 'Notes',
+  2: 'Octaves',
+  3: 'Intervals',
+  4: 'Triads & inversions',
+  5: '7th arpeggios / chord tones',
+  6: 'Scales & modes across the neck',
+};
+
+/** A Fretboard Level as the guitarist sees it, e.g. "Level 1 Notes". */
+export const fretboardLevelTitle = (level: number) => `Level ${level} ${FRETBOARD_LEVEL_NAMES[level]}`;
+
 /**
  * Level 1 Notes: Stage 1 is frets 0–12, Stage 2 the upper neck to the profile's
  * last fret. A neck that ends at fret 12 or before has only Stage 1.
