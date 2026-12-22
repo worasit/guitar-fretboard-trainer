@@ -1,0 +1,585 @@
+<!doctype html>
+<!--
+  PROTOTYPE: throwaway. Do not merge to main; do not build on this code.
+  Question: what should the app look like?
+  Plan: 15 themes (A to C first round, D to M second, N and O boutique builds) across Home, Name-this-fret and 7A Degrees, switchable via ?variant=A to O
+  (or #A to #O) on this one page.
+  Fixed: the Name-this-fret layout from docs/SPEC.md section 5 (strip, zoom, 12 note buttons, nut on
+  the left, high E on top, full-size open string). Red and green appear only as answer feedback.
+  Free: Home and 7A have no layout in section 5, so their structure differs per theme.
+  State lives in memory only. Progress numbers are fake. Fonts all ship with iOS.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fretboard trainer themes</title>
+<meta name="claude:search" content="Interactive phone mock-up comparing 15 visual themes for a guitar fretboard training app, such as Pickguard, Side dots, Gig poster, Transit map and two realistic boutique guitar builds in wood, gold and pearl. Flip between themes and use the Home, Name this fret and Degrees screens. App design prototype, theme picker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:manipulation}
+body{background:#cfd2d6;font:15px/1.4 -apple-system,system-ui,sans-serif;color:#1c1e22}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:disabled{cursor:default}
+#app button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+/* ---- device frame (desktop) / full screen (phone) ---- */
+#device{position:fixed;left:50%;top:calc(50% - 36px);width:402px;height:874px;border-radius:52px;overflow:hidden;
+  box-shadow:0 0 0 10px #191a1d,0 24px 60px #0005;transform-origin:center}
+#app{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none;
+  --t:59px;--b:34px;padding:var(--t) 20px var(--b);background:var(--bg);color:var(--ink);font-family:var(--font)}
+body.phone #device{inset:0;width:auto;height:auto;border-radius:0;box-shadow:none;transform:none!important}
+body.phone #app{--t:max(12px,env(safe-area-inset-top));--b:calc(72px + env(safe-area-inset-bottom));overflow-y:auto}
+
+/* ---- prototype chrome, deliberately not part of any theme ---- */
+#bar{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:flex;align-items:center;
+  background:#000;color:#fff;border-radius:28px;box-shadow:0 4px 18px #0006;white-space:nowrap}
+#bar button{width:48px;height:48px;font-size:22px}
+#name{min-width:128px;text-align:center;font-weight:600}
+#panel{position:fixed;left:calc(50% + 250px);top:50%;transform:translateY(-50%);width:270px}
+#panel button{display:block;width:100%;min-height:40px;text-align:left;padding:0 12px;margin-top:4px;border-radius:8px;background:#fff8}
+#panel button[aria-pressed=true]{background:#1c1e22;color:#fff}
+#panel h2{font-size:15px;margin:20px 0 6px}
+#panel pre{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;margin:0}
+body.phone #panel{display:none}
+@media(max-width:1060px){#panel{display:none}}
+
+/* ---- tokens ---- */
+/* A: a 1960s Strat. Sonic-blue body, white pickguard, maple neck, black dots. */
+.A{--font:Futura,"Trebuchet MS",sans-serif;--bg:#9fcbd6;--ink:#17242b;--soft:#33505b;
+  --ok:#0b6b3a;--bad:#c1121f;--onfb:#fff;
+  --board:linear-gradient(#edc98d,#dfb271);--fret:#8d8a83;--nut:#fbf7ea;--string:#6d675c;--inlay:#1d1a16;--mark:#17356e;--num:#33505b}
+/* B: practising in the dark. The neck disappears; strings and glowing side dots remain. */
+.B{--font:"Avenir Next Condensed","Arial Narrow",sans-serif;--bg:#251c3b;--ink:#f0ebfa;--soft:#b3a6cf;
+  --ok:#4fd18b;--bad:#ff7a7d;--onfb:#17102a;
+  --board:none;--fret:#5a4b80;--nut:#d9cff0;--string:#a093c0;--inlay:#a9dcff;--mark:#a9dcff;--num:#b3a6cf}
+/* C: a letterpress gig poster. One flat yellow, one ink, wood type. */
+.C{--font:Superclarendon,Rockwell,"Bookman Old Style",serif;--bg:#ffc928;--ink:#1d1a4e;--soft:#1d1a4e;
+  --ok:#0a6236;--bad:#b80f1c;--onfb:#fff;
+  --board:none;--fret:#1d1a4e;--nut:#1d1a4e;--string:#1d1a4e;--inlay:#1d1a4e;--mark:#1d1a4e;--num:#1d1a4e}
+
+/* ---- neck (one geometry, themed by tokens) ---- */
+.neck{position:relative;background:var(--board);flex:none}
+.neck i{position:absolute;display:block}
+.neck .s{left:0;right:0;background:var(--string);transform:translateY(-50%)}
+.neck .f{top:0;bottom:0;width:2px;background:var(--fret);transform:translateX(-50%)}
+.neck .n{top:0;bottom:0;width:6px;background:var(--nut);transform:translateX(-50%)}
+.neck .d{width:var(--ds);height:var(--ds);border-radius:50%;background:var(--inlay);transform:translate(-50%,-50%)}
+.neck .m{width:var(--ms);height:var(--ms);border-radius:50%;background:var(--mark);transform:translate(-50%,-50%);z-index:2;
+  display:grid;place-items:center;font-style:normal;font-weight:700;font-size:15px;color:var(--onfb)}
+.neck .m.ok{background:var(--ok)}
+.zoom{--ds:14px;--ms:34px;height:222px}.strip{--ds:5px;--ms:12px;height:66px}
+.strip .f{width:1px}.strip .n{width:4px}
+.nums{display:grid;font-size:14px;text-align:center;color:var(--num);padding-top:6px}
+.A .neck{border-radius:3px;box-shadow:0 2px 0 #a97d43,0 5px 10px #17242b40}
+.A .neck .n{box-shadow:0 0 0 1px #8d8a83}
+.B .neck .s{opacity:.8}.B .neck .d,.B .neck .m:not(.ok){box-shadow:0 0 12px 2px #a9dcff80}
+.B .strip .d{box-shadow:0 0 5px 1px #a9dcff80}
+.B .zoom{--ds:10px}.B .neck .d{top:calc(100% + 14px)!important}.B .strip .d{top:calc(100% + 8px)!important}.B .strip{margin-bottom:12px}.B .nums{padding-top:24px}
+.B .d.l{margin-left:-8px}.B .d.r{margin-left:8px}.B .strip .d.l{margin-left:-4px}.B .strip .d.r{margin-left:4px}
+.C .neck{border-block:3px solid var(--ink)}.C .neck .d{background:var(--bg);border:3px solid var(--ink)}
+.C .strip .d{border-width:1.5px;--ds:7px}
+.C .zoom .m:not(.ok){box-shadow:0 0 0 5px var(--bg)}
+
+/* ---- shared screen pieces ---- */
+.back{align-self:flex-start;min-height:44px;font-size:17px;font-weight:500;flex:none}
+.say{min-height:64px;display:grid;place-items:center;text-align:center;font-size:23px;font-weight:600;line-height:1.2;flex:none}
+.say.ok{color:var(--ok)}.say.bad{color:var(--bad)}
+.name{gap:14px}
+.keys{display:grid;flex:1;max-height:270px;gap:8px;grid-template-columns:repeat(4,1fr);margin-top:auto}
+.keys button{min-height:52px;font-size:18px;font-weight:600;line-height:1.1}
+#app .fbok{background:var(--ok);color:var(--onfb);border-color:var(--ok)}
+#app .fbbad{background:var(--bad);color:var(--onfb);border-color:var(--bad)}
+.sw{width:58px;height:34px;border-radius:17px;position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:currentColor;transition:transform .15s}
+.sw[aria-checked=true]::after{transform:translateX(24px)}
+.hint{font-size:14px;margin:0}
+h1,p{margin:0}
+
+/* ================= A: Pickguard ================= */
+.A .say{background:#f8f7f1;border-radius:10px;box-shadow:0 0 0 2px #17242b,0 0 0 4px #f8f7f1}
+.A .keys button{background:#f8f7f1;border-radius:8px;box-shadow:0 3px 0 #6f9dab}
+.A .keys button:active{transform:translateY(3px);box-shadow:none}
+.A .keys .fbok,.A .keys .fbbad{box-shadow:none}
+#app.A.home{padding-inline:0;padding-bottom:0}
+.A.home h1{font-size:25px;line-height:1.15;font-weight:500;padding:8px 24px 18px}
+.A.home .neck{margin-right:28px;height:92px;border-radius:0 6px 6px 0;--ds:9px}
+.guard{flex:1;margin-top:26px;background:#f8f7f1;border-radius:26px 120px 0 0;padding:26px 24px calc(var(--b) + 6px);
+  box-shadow:0 0 0 2px #17242b,0 0 0 5px #f8f7f1;display:flex;flex-direction:column;gap:18px;position:relative}
+.knobs{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.knob svg{display:block;width:124px;margin-bottom:8px}
+.knob b{display:block;font-size:18px;font-weight:500;line-height:1.2}.knob span{font-size:14px;color:#33505b;line-height:1.35;display:block}
+.A .row{display:flex;justify-content:space-between;align-items:center;font-size:18px}
+.A .sw{background:#c9d3d5;color:#17242b}.A .sw[aria-checked=true]{background:#17356e;color:#fff}
+.A .go{display:grid;gap:10px;margin-top:auto}
+.A .go button{min-height:56px;border-radius:28px;background:#17356e;color:#fff;font-size:19px;font-weight:500}
+.A .go button:disabled{background:#dfe4e3;color:#5a6a70}
+/* the Strat has three single-coil pickups; Stage 1 has three Degrees */
+.pick{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:26px 22px;background:#f8f7f1;border-radius:26px 90px 26px 26px;
+  box-shadow:0 0 0 2px #17242b,0 0 0 5px #f8f7f1;margin:16px 0 18px}
+.pick button{border-radius:44px;background:linear-gradient(90deg,#e4e1d5,#fffef8 35%,#e9e6da);box-shadow:0 0 0 1.5px #a5a294,0 5px 0 #bdb9a9;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:14px 0;font-size:46px;font-weight:500}
+.pick u{width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e8e8e4,#77766f);box-shadow:0 0 0 1px #6b6a62}
+.pick .fbok,.pick .fbbad{box-shadow:none}
+.A .replay{min-height:56px;border-radius:28px;background:#17356e;color:#fff;font-size:19px;font-weight:500}
+.replay{flex:none}.replay:disabled{opacity:.5}
+.dim .deg{opacity:.55}
+
+/* ================= B: Side dots ================= */
+.B{font-size:18px}
+.B .say{font-size:27px;font-weight:500}
+.B .keys{gap:10px}
+.B .keys button{border-radius:34px;border:1.5px solid #6d5c98;font-size:21px;font-weight:500}
+.B .keys button:active{border-color:#a9dcff;color:#a9dcff}
+.B.home h1{font-size:19px;font-weight:500;color:var(--soft);padding-top:6px}
+.big{font-size:42px;line-height:1.02;font-weight:500;margin-top:34px}
+.big+p{color:var(--soft);font-size:19px;margin-top:8px}
+/* each lit dot is one Position on the real neck, so progress is a picture of the fretboard */
+.field{display:grid;grid-template-columns:repeat(13,1fr);margin:26px -4px 0;row-gap:14px;justify-items:center}
+.field i{width:9px;height:9px;border-radius:50%;background:#54457a}
+.field i.half{background:#8099c4}.field i.lit{background:#a9dcff;box-shadow:0 0 10px 2px #a9dcff80}
+.ear{margin-top:28px;color:var(--soft);font-size:19px}.ear b{display:block;color:var(--ink);font-weight:500;font-size:23px}
+.B .list{margin-top:auto}
+.B .list>*{display:flex;width:100%;min-height:60px;align-items:center;justify-content:space-between;border-top:1px solid #54457a;font-size:25px;font-weight:500;text-align:left}
+.B .list button:disabled{color:var(--soft)}.B .list small{font-size:16px;color:var(--soft);font-weight:400}
+.B .sw{background:#54457a;color:#f0ebfa}
+.B .sw[aria-checked=true]{background:#a9dcff;color:#251c3b}
+.stair{flex:1;position:relative;margin:8px 0}
+.stair svg{position:absolute;inset:0;width:100%;height:100%}
+.stair button{position:absolute;width:112px;height:112px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid #a9dcff;background:var(--bg);font-size:50px;font-weight:500}
+.stair button:not(:disabled){box-shadow:0 0 26px 3px #a9dcff55}
+.dim .stair .deg{opacity:1;border-color:#6d5c98;color:var(--soft)}
+.B .replay{min-height:60px;border-radius:30px;border:1.5px solid #6d5c98;font-size:21px;font-weight:500}
+
+/* ================= C: Gig poster ================= */
+.C .back{font-weight:700}
+.C .say{font-weight:900;font-size:20px}
+.C .say.ok,.C .say.bad{color:#fff;background:var(--ok);margin-inline:-20px}.C .say.bad{background:var(--bad)}
+.C .keys{grid-template-columns:repeat(6,1fr);gap:0;border:3px solid var(--ink);max-height:240px}
+.C .keys button{border:1.5px solid var(--ink);font-weight:900;font-size:27px}
+.C .keys .two{font-size:16px;font-weight:700;background:var(--ink);color:var(--bg);line-height:1.5}
+.C .keys button:active{background:#fff;color:var(--ink)}
+#app.C.home{padding-inline:0}
+.C.home h1{font-size:15px;font-weight:700;padding:6px 20px 12px}
+.bill{border-top:5px solid var(--ink)}
+.bill button{display:block;width:100%;text-align:left;padding:14px 20px 16px;border-bottom:5px solid var(--ink);font-weight:900;letter-spacing:-.02em;line-height:.95}
+.bill button:nth-child(1){font-size:67px;background:var(--ink);color:var(--bg)}
+.bill button:nth-child(2){font-size:43px}.bill button:nth-child(3){font-size:73px}
+.bill button:disabled{background:repeating-linear-gradient(135deg,#1d1a4e22 0 2px,#0000 2px 8px)}
+.bill small{display:block;font-size:14px;letter-spacing:0;line-height:1.3;font-weight:700;margin-top:8px}
+.C .foot{flex:1;display:grid;grid-template-columns:1fr 1fr;padding:18px 20px 12px;gap:20px;font-size:14px;line-height:1.4}
+.C .foot b{display:block;font-weight:900;font-size:17px;margin-bottom:4px;line-height:1.2}
+.C .foot strong{display:block;font-weight:900;font-size:40px;line-height:1;letter-spacing:-.03em;margin:10px 0 4px;white-space:nowrap}
+.C .row{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:19px;padding:10px 20px 0;border-top:5px solid var(--ink)}
+.C .sw{border:3px solid var(--ink);color:var(--ink);border-radius:0;height:36px}
+.C .sw::after{border-radius:0;top:3px;left:3px;width:24px;height:24px}.C .sw[aria-checked=true]{background:var(--ink);color:var(--bg)}
+/* highest Degree on top, as it sounds */
+.stack{flex:1;display:flex;flex-direction:column-reverse;margin:0 -20px;border-top:5px solid var(--ink)}
+.stack button{flex:1;border-bottom:5px solid var(--ink);font-size:150px;font-weight:900;line-height:1;overflow:hidden}
+.stack button:nth-child(2){background:var(--ink);color:var(--bg)}
+.stack button:active{background:#fff;color:var(--ink)}
+.dim .stack .deg{opacity:1}
+.C .replay{min-height:66px;font-size:22px;font-weight:900}
+.stage{font-size:16px;color:var(--soft);flex:none;padding-bottom:12px}
+
+/* ================= D to M: second round. Shared pieces, themed by tokens ================= */
+.n .keys button,.n .dr button,.n .replay,.n .deg{background:var(--key);color:var(--kink);border-radius:var(--rad);border:var(--kb,0)}
+.n .replay,.n .dr button{min-height:58px;font-size:19px;font-weight:600}
+.n .replay,.n .dr button{background:var(--pri);color:var(--pink)}
+.n .dr{display:grid;gap:10px;margin-top:auto}.n .dr small{display:block;font-size:14px;font-weight:400;line-height:1.3}
+.n .dr button:disabled{opacity:.6}
+.n .sl{display:flex;justify-content:space-between;align-items:center;font-size:18px;min-height:52px;flex:none}
+.n .sw{background:var(--off);color:var(--knob,#fff)}.n .sw[aria-checked=true]{background:var(--on)}
+.n .tr b{display:block;font-size:19px;line-height:1.2}.n .tr span{display:block;font-size:15px;line-height:1.35;color:var(--soft)}
+.n h1{font-size:18px;line-height:1.2;font-weight:600}
+.w{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:12px 0 18px}
+.n .deg{font-size:60px;font-weight:700;line-height:1}
+:is(.D,.G,.H,.I,.J,.K,.M) :is(.say.ok,.say.bad){background:var(--ok);color:var(--onfb);border-radius:var(--rad)}
+:is(.D,.G,.H,.I,.J,.K,.M) .say.bad{background:var(--bad)}
+.n .neck .m.ok{box-shadow:0 0 0 3px #fff}.E .keys .two,.K .keys .two{font-size:18px}.H .dr button,.H .say,.H .replay{font-weight:400}
+.two-up{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* D: a tweed combo amp. Lacquered cloth, brown grille, cream chicken-head knobs. */
+.D{--font:Copperplate,"Times New Roman",serif;--bg:#d8b067;--ink:#2e1a0c;--soft:#54351a;--ok:#0b6236;--bad:#b3121d;--onfb:#fff;
+ --board:linear-gradient(#5b3620,#43260f);--fret:#c9bfae;--nut:#f4ead2;--string:#d9cfbd;--inlay:#f4ead2;--mark:#ffd873;--num:#54351a;
+ --key:#f6ecd4;--kink:#2e1a0c;--rad:8px;--pri:#f6ecd4;--pink:#2e1a0c;--off:#a57d3c;--on:#2e1a0c;--knob:#f6ecd4}
+#app.D{background:repeating-linear-gradient(45deg,#b98d4433 0 2px,#0000 2px 5px),repeating-linear-gradient(-45deg,#f3d79a55 0 2px,#0000 2px 5px),#d8b067}
+.D .plate{background:#2e1a0c;color:#f6ecd4;border-radius:8px;padding:18px;margin-top:6px}.D .plate span{color:#dcc79c}.D .plate h1{margin-bottom:16px;font-size:20px}
+.D .cloth,.D .w{background:repeating-linear-gradient(0deg,#7a5230 0 2px,#0000 2px 6px),repeating-linear-gradient(90deg,#5f3c20 0 3px,#4a2c14 3px 6px);border-radius:14px;box-shadow:inset 0 0 0 5px #2e1a0c}
+.D .cloth{flex:1;margin:18px 0 8px;padding:24px;display:grid}.D .dr{margin:0;gap:18px}
+.D .dr button{font-size:22px;box-shadow:0 4px 0 #1b0e05}.D .dr button:disabled{opacity:1;background:#b39a70}
+.D .w{padding:20px;align-items:center;gap:12px}.D .deg{aspect-ratio:1;border-radius:50%;box-shadow:0 7px 0 #1b0e05,inset 0 0 0 6px #e0cfa6}.D .deg:nth-child(1){align-self:end}.D .deg:nth-child(3){align-self:start}
+
+/* E: a tab notebook. Ruled paper and one blue ballpoint. */
+.E{--font:"Bradley Hand","Noteworthy","Segoe Print",cursive;--bg:#fff;--ink:#1c3fae;--soft:#1c3fae;--ok:#0b6b3a;--bad:#c1121f;--onfb:#fff;
+ --board:none;--fret:#1c3fae55;--nut:#1c3fae;--string:#1c3fae;--inlay:#1c3fae66;--mark:#1c3fae;--num:#1c3fae;
+ --key:#fff;--kink:#1c3fae;--rad:16px 9px 18px 8px/9px 17px 8px 16px;--kb:2px solid #1c3fae;--pri:#fff;--pink:#1c3fae;--off:#a9bdf0;--on:#1c3fae;font-weight:700}
+#app.E{background:linear-gradient(90deg,#0000 11px,#f3b6d055 11px 12px,#0000 12px),repeating-linear-gradient(#0000 0 31px,#cfe0f5 31px 32px),#fff}
+.E h1{font-size:24px;margin:4px 0 18px;font-weight:700}.E .tr{margin-top:26px}.E .tr b{font-size:27px;text-decoration:underline;text-underline-offset:5px;margin-bottom:6px}.E .tr span{font-size:19px}
+.E .dr{gap:2px}.E .dr button{border:0;background:none;text-align:left;font-size:29px;font-weight:700;display:grid;grid-template-columns:30px 1fr;column-gap:14px;align-items:center}
+.E .dr button::before{content:"";width:26px;height:26px;border:2.5px solid #1c3fae;border-radius:4px 7px 3px 8px;transform:rotate(-3deg)}.E .dr small{grid-column:2;font-size:17px;font-weight:700}
+.E .keys button,.E .say,.E .replay{font-weight:700}.E .say{font-size:26px}.E .keys button{font-size:21px}.E .sl{font-size:22px}
+.E .w{grid-template:1fr 1fr/1fr 1fr;justify-items:center;align-items:center}.E .deg{width:150px;height:150px;font-size:80px;border:3px solid #1c3fae;border-radius:52% 48% 55% 45%/48% 54% 46% 52%}
+.E .deg:nth-child(2){transform:rotate(5deg)}.E .deg:nth-child(3){grid-column:1/3;transform:rotate(-6deg)}
+
+/* F: a transit map. Tracks are lines, Levels are stations, each string has its own line colour. */
+.F{--font:"Helvetica Neue",Helvetica,Arial,sans-serif;--bg:#fff;--ink:#111a2b;--soft:#4b5568;--ok:#0b6b3a;--bad:#c1121f;--onfb:#fff;
+ --board:none;--fret:#ccd2dc;--nut:#111a2b;--string:#0a5bd3;--inlay:#aab3c2;--mark:#111a2b;--num:#4b5568;
+ --key:#eef1f6;--kink:#111a2b;--rad:6px;--pri:#111a2b;--pink:#fff;--off:#aab3c2;--on:#0a5bd3}
+.F .zoom .s{height:6px!important}.F .strip .s{height:3px!important}
+.F .s1{background:#f39200}.F .s2{background:#0a5bd3}.F .s3{background:#8a3ffc}.F .s4{background:#00a3c7}.F .s5{background:#8b5a2b}.F .s6{background:#6b7686}
+.F .m:not(.ok){background:#fff;border:6px solid #111a2b}.F .strip .m:not(.ok){border-width:3px}
+.F h1{margin:4px 0 20px}.line{position:relative;padding-left:34px;margin-bottom:20px}.line::before{content:"";position:absolute;left:8px;top:40px;bottom:12px;width:8px;border-radius:4px;background:var(--l)}
+.line b{display:block;margin-left:-34px;font-size:21px;margin-bottom:8px}.line p{position:relative;font-size:16px;line-height:31px;color:var(--soft)}
+.line p::before{content:"";position:absolute;left:-29px;top:9px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--l)}
+.line .here{color:var(--ink);font-weight:700}.line .here::before{left:-33px;top:5px;width:22px;height:22px;box-shadow:0 0 0 5px #111a2b}
+.F .dr{gap:6px}.F .dr button{text-align:left;padding:0 16px;min-height:52px}
+.F .w{grid-template-columns:1fr;gap:0;position:relative}.F .w::before{content:"";position:absolute;left:56px;top:15%;bottom:15%;width:16px;background:#f39200;border-radius:8px}
+.F .deg{background:none;display:flex;align-items:center;gap:44px;font-size:104px;padding-left:16px;position:relative}.F .deg::before{content:"";width:72px;height:72px;border-radius:50%;background:#fff;border:12px solid #111a2b}
+.F.dim .deg{opacity:1;color:#6b7686}.F.dim .deg::before{border-color:#6b7686}.F .deg:nth-child(1){order:3}.F .deg:nth-child(2){order:2}
+
+/* G: a 1970s desk calculator. Grey shell, round keys, one yellow key, a speaker with one hole per Item. */
+.G{--font:"Helvetica Neue",Helvetica,Arial,sans-serif;--bg:#d7d8d4;--ink:#23211f;--soft:#4e4b47;--ok:#0b6b3a;--bad:#c1121f;--onfb:#fff;
+ --board:#efefec;--fret:#a3a39d;--nut:#23211f;--string:#6f6b66;--inlay:#23211f;--mark:#e0a800;--num:#4e4b47;
+ --key:#3a332f;--kink:#fff;--rad:40px;--pri:#f2bd1d;--pink:#23211f;--off:#8f8f89;--on:#23211f}
+.G .keys button{box-shadow:inset 0 5px 7px #ffffff2e,0 3px 5px #0004;font-weight:500}.G .zoom,.G .strip{border-radius:4px}
+.G h1{font-weight:500;margin:4px 0 18px}.holes{display:grid;grid-template-columns:repeat(13,1fr);gap:7px 0;justify-items:center}.holes i{width:13px;height:13px;border-radius:50%;background:#b4b5b0;box-shadow:inset 0 2px 2px #0003}.holes .on{background:#23211f}
+.G .two-up{margin-top:22px}.G .tr b{font-weight:600;font-size:17px}
+.G .dr{grid-template-columns:1fr 1fr}.G .dr button{background:#3a332f;color:#fff;min-height:72px;font-weight:500;box-shadow:inset 0 5px 7px #ffffff2e,0 3px 5px #0004;padding:0 12px}.G .dr button:first-child{grid-column:1/3;background:#f2bd1d;color:#23211f}.G .dr small{font-size:13px}.G .dr button:disabled{opacity:1;background:#8a8782;color:#111}
+.G .w{align-items:end;position:relative;background:radial-gradient(circle,#23211f 0 4px,#0000 4.6px) center top/21px 21px;background-repeat:repeat-x repeat-y;padding-top:0}
+.G .w::after{content:"";position:absolute;inset:58% -4px 0;background:#d7d8d4}.G .deg{aspect-ratio:1;border-radius:50%;z-index:1;font-weight:500;box-shadow:inset 0 8px 12px #ffffff30,0 5px 9px #0005}
+
+/* H: an eighties superstrat. Violet, cyan and yellow, everything leaning forward. */
+.H{--font:"Futura Condensed ExtraBold","Futura-CondensedExtraBold",Futura,Impact,sans-serif;--bg:#5b2be0;--ink:#fff;--soft:#e2d8ff;--ok:#0a6b3a;--bad:#c4101f;--onfb:#fff;
+ --board:#1c0b52;--fret:#7a5be0;--nut:#fff;--string:#56e4ff;--inlay:#ffe03d;--mark:#ffe03d;--num:#fff;
+ --key:#1c0b52;--kink:#fff;--rad:0;--pri:#ffe03d;--pink:#1c0b52;--off:#1c0b52;--on:#56e4ff}
+.H .keys button{transform:skewX(-8deg);font-size:21px}.H .keys .two{background:#56e4ff;color:#1c0b52}
+.H .say{font-size:28px;font-style:italic}.H .replay{transform:skewX(-8deg);font-size:24px}
+#app.H.home{padding-inline:0}.H h1,.H .two-up,.H .sl{margin-inline:20px}.H .sl{font-size:21px}.H .tr b{font-size:23px;font-weight:400}.H .tr span{font-family:"Avenir Next",sans-serif;font-weight:600}
+.H .dr{margin:26px 0 auto;gap:14px;transform:skewY(-7deg)}.H .dr button{min-height:112px;font-size:50px;font-style:italic;text-align:left;padding:0 20px;line-height:1}
+.H .dr button:nth-child(2){background:#1c0b52;color:#fff;opacity:1}.H .dr button:nth-child(3){background:#56e4ff}.H .dr small{font:600 15px "Avenir Next",sans-serif;margin-top:4px}
+.H .w{gap:12px;padding:0 24px}.H .deg{transform:skewX(-8deg);font-size:110px;background:#ffe03d;color:#1c0b52}.H .deg:nth-child(2){background:#56e4ff}.H .deg:nth-child(3){background:#fff}
+
+/* I: a luthier's blueprint. White line on cobalt, dimensions carry the information. */
+.I{--font:"DIN Alternate","Avenir Next",sans-serif;--bg:#1547b8;--ink:#fff;--soft:#cfdcff;--ok:#7ff0b0;--bad:#ffb0ae;--onfb:#0b2359;
+ --board:none;--fret:#ffffffa0;--nut:#fff;--string:#fff;--inlay:#0000;--mark:#fff;--num:#fff;
+ --key:#0000;--kink:#fff;--rad:0;--kb:1.5px solid #fff;--pri:#0000;--pink:#fff;--off:#0b2f86;--on:#7fa4ff}
+#app.I{background:linear-gradient(#ffffff12 1px,#0000 1px) 0 0/20px 20px,linear-gradient(90deg,#ffffff12 1px,#0000 1px) 0 0/20px 20px,#1547b8}
+.I .neck{border:1.5px solid #fff}.I .neck .d{border:1.5px solid #fff}.I .strip .d{--ds:6px}
+.I h1{font-size:24px;margin:4px 0 26px}.I.home .neck{height:110px;--ds:10px}
+.dim-l{position:relative;height:34px;margin-top:8px;font-size:15px;border-top:1.5px solid #fff;padding-top:8px}.dim-l::before,.dim-l::after{content:"";position:absolute;top:-7px;height:13px;width:1.5px;background:#fff;left:0}.dim-l::after{left:auto;right:0}
+.I .tr{margin-top:22px}.I .tr b{font-size:23px}.I .tr span{font-size:16px}.I .dr button{text-align:left;padding:0 16px;font-size:21px}.I .dr button:disabled{border-style:dashed;opacity:.85}
+/* bar length = sounding string length: the 3rd stops 1/5 of the string, the 5th stops 1/3 */
+.I .w{grid-template-columns:1fr;gap:18px}.I .deg{justify-self:end;font-size:76px;width:100%}.I .deg:nth-child(2){width:80%}.I .deg:nth-child(3){width:66.7%}
+
+/* J: a sixties jazz sleeve. Orange flood, black and white, type cropped by the edge. */
+.J{--font:"HelveticaNeue-CondensedBlack","Helvetica Neue Condensed Black","Helvetica Neue","Arial Narrow",sans-serif;--bg:#ff9a2e;--ink:#000;--soft:#000;--ok:#075c33;--bad:#a50d19;--onfb:#fff;
+ --board:#000;--fret:#6b6b6b;--nut:#fff;--string:#fff;--inlay:#ff9a2e;--mark:#fff;--num:#000;
+ --key:#000;--kink:#fff;--rad:0;--pri:#000;--pink:#fff;--off:#fff;--on:#000;--knob:#ff9a2e;font-stretch:condensed}
+.J .sw:not([aria-checked=true]){color:#000}.J .keys{gap:3px}.J .keys .two{background:#fff;color:#000}.J .keys button{font-size:21px}
+.J .strip .d{--ds:6px}.J .neck .m:not(.ok){box-shadow:0 0 0 4px #000}
+.J .cover{position:relative;height:330px;margin:0 -20px;flex:none}.J .cover em{position:absolute;right:-22px;top:-92px;font-size:500px;line-height:1;font-style:normal;font-weight:900;letter-spacing:-.05em;color:#fff}
+.J .cover .tr{position:absolute;left:20px;bottom:6px;width:190px}.J .cover b{font-size:38px;line-height:.95;font-weight:900;margin-bottom:8px}.J h1{position:relative;z-index:1;width:170px;font-weight:700}
+.J .tr span{font-family:"Helvetica Neue",sans-serif;font-weight:500}.J .ear2{margin-top:18px}.J .ear2 b{font-size:24px;font-weight:900}
+.J .dr{gap:3px}.J .dr button{text-align:left;padding:8px 16px;font-size:28px;font-weight:900}.J .dr button:disabled{opacity:1;background:#0000;color:#000;box-shadow:inset 0 0 0 3px #000}
+.J .w{gap:3px;margin-inline:-20px}.J .deg{font-size:250px;font-weight:900;letter-spacing:-.06em;overflow:hidden;display:flex;justify-content:center}.J .deg:nth-child(1){align-items:end}.J .deg:nth-child(2){background:#fff;color:#000;align-items:center}.J .deg:nth-child(3){align-items:start}
+
+/* K: a black custom with block inlays. Ebony, gold hardware, mother-of-pearl you press. */
+.K{--font:"Bodoni 72","Bodoni 72 Oldstyle",Didot,serif;--bg:#1d1412;--ink:#f7f1e6;--soft:#cbbfae;--ok:#5fd698;--bad:#ff8b88;--onfb:#1d1412;
+ --board:linear-gradient(#33231e,#2a1c18);--fret:#c7a75a;--nut:#f7f1e6;--string:#d8c48f;--mark:#f3d27a;--num:#cbbfae;
+ --pearl:linear-gradient(125deg,#f6f3ee,#d9e6ee 25%,#f3dfe9 45%,#fbf6e8 62%,#d5e2ea 82%,#f1e6f0);--inlay:var(--pearl);
+ --key:var(--pearl);--kink:#1d1412;--rad:3px;--pri:#0000;--pink:#f3d27a;--off:#5b463e;--on:#c7a75a}
+.K .neck .d{border-radius:2px;width:calc(var(--ds)*2.6);height:calc(var(--ds)*5)}.K .strip{--ds:4px}.K .zoom{--ds:13px}.K .neck .d.l,.K .neck .d.r{height:calc(var(--ds)*2.4)}
+.K .keys button{font-size:23px}.K .say{font-size:27px;font-weight:500}.K .replay{border:1px solid #c7a75a;font-size:23px;font-weight:500}
+.K h1{font-size:33px;line-height:1.05;font-weight:500;margin:4px 0 20px}.K.home .neck{height:104px;margin-inline:-20px;--ds:7px}
+.K .two-up{margin-top:24px}.K .tr b{font-size:23px;font-weight:500}.K .tr span{font-size:17px}
+.K .dr button{background:var(--pearl);color:#1d1412;min-height:70px;font-size:28px;font-weight:500}.K .dr button:disabled{opacity:1;background:#4a3831;color:#d8cbbb}.K .dr small{font-size:16px}.K .sl{font-size:22px}
+.K .w{gap:0;margin-inline:-20px;background:linear-gradient(#33231e,#2a1c18);padding:46px 0}.K .deg{margin:0 20px;font-size:96px;font-weight:500;position:relative}.K .deg:not(:last-child)::after{content:"";position:absolute;right:-22px;top:-46px;bottom:-46px;width:4px;background:#c7a75a}
+
+/* L: plain iOS. The control: system font, system lists, answers in thumb reach. */
+.L{--font:-apple-system,system-ui,sans-serif;--bg:#fff;--ink:#000;--soft:#5f5f66;--ok:#0b6b3a;--bad:#c1121f;--onfb:#fff;
+ --board:none;--fret:#c9c9cf;--nut:#000;--string:#8e8e93;--inlay:#d1d1d6;--mark:#4b3fd6;--num:#5f5f66;
+ --key:#f0f0f4;--kink:#000;--rad:14px;--pri:#4b3fd6;--pink:#fff;--off:#d1d1d6;--on:#4b3fd6}
+#app.L.home{background:#f0f0f4}.L h1{font-size:32px;line-height:1.12;font-weight:700;margin:4px 0 20px;letter-spacing:-.02em}
+.grp{background:#fff;border-radius:18px;padding:0 16px;margin-bottom:18px}.grp>*+*{border-top:1px solid #dcdce2}.grp .tr{padding:14px 0}.L .tr b{font-size:17px;font-weight:600}
+.pg{height:6px;border-radius:3px;background:#e4e4ea;margin-top:10px;overflow:hidden}.pg i{display:block;height:100%;background:#4b3fd6;border-radius:3px}
+.L .say{font-size:25px}.L .w{align-items:end}.L .deg{height:150px;border-radius:26px;font-weight:600}.L.degree .say{flex:1;font-size:36px}.L.degree .w{flex:none}.L .replay{background:#0000;color:#4b3fd6}
+
+/* M: a pedalboard. Each Drill is a stompbox in its own enamel. */
+.M{--font:"Arial Rounded MT Bold","Helvetica Neue",sans-serif;--bg:#3a3d42;--ink:#fff;--soft:#d3d6da;--ok:#0b6b3a;--bad:#c1121f;--onfb:#fff;
+ --board:#26282c;--fret:#7c8087;--nut:#fff;--string:#c8ccd2;--inlay:#8fd0ff;--mark:#f7c948;--num:#d3d6da;
+ --key:#f3efe4;--kink:#22242a;--rad:10px;--pri:#f7c948;--pink:#22242a;--off:#1f2125;--on:#8fd0ff}
+#app.M{background:repeating-linear-gradient(#0000 0 112px,#2b2d31 112px 128px),#3a3d42}
+.M .keys button,.M .replay{font-weight:400;box-shadow:0 4px 0 #1f2125}.M .say{background:#26282c;border-radius:10px;font-weight:400;font-size:21px}
+.M h1{font-weight:400;margin:4px 0 14px}.M .two-up{background:#26282c;border-radius:10px;padding:14px;gap:12px}.M .tr b{font-weight:400;font-size:17px}.M .tr span{font-family:"Helvetica Neue",sans-serif}
+.M .dr{grid-template-columns:1fr 1fr;margin:18px 0 8px;flex:1;gap:16px}
+.M .dr button,.M .deg{border-radius:14px;background:var(--e);color:#22242a;box-shadow:0 6px 0 #1f2125,inset 0 0 0 3px #ffffff50;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:18px 10px;font-weight:400;font-size:23px;line-height:1.1}
+.M .dr button::after,.M .deg::after{content:"";width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff,#a9adb4 55%,#767a81);box-shadow:0 0 0 5px #55585e}
+.M .dr button:nth-child(1){--e:#f7c948;grid-column:1/3;font-size:32px}.M .dr button:nth-child(2){--e:#c9a7f5;opacity:1}.M .dr button:nth-child(2):disabled{--e:#8b8696}.M .dr button:nth-child(3){--e:#8fd0ff}.M .dr small{font:500 14px "Helvetica Neue",sans-serif;text-align:center}
+.M .deg{font-size:84px;padding:44px 0 26px;--e:#f7c948}.M .deg:nth-child(2){--e:#c9a7f5}.M .deg:nth-child(3){--e:#8fd0ff}
+
+/* ================= N, O: boutique builds. Woods are drawn by woods() below; light comes from top left ================= */
+.N,.O{--font:Cochin,"Hoefler Text",Baskerville,serif;--ok:#0c6a3c;--bad:#b3121d;--onfb:#fff;--gold:linear-gradient(135deg,#8a6524,#f7e3a1 28%,#c79a45 50%,#fbeebb 68%,#94702c);
+ --board:var(--ebony);--nut:linear-gradient(90deg,#cfc3a4,#fffbee 45%,#b5a883);--mark:radial-gradient(circle at 34% 28%,#fffbe0,#f3cf6b 38%,#b98524 78%,#7d5613);--inlay:var(--paua);
+ --key:var(--ebony);--kink:#f6ecd8;--rad:7px;--pri:var(--ebony);--pink:#f6ecd8;--off:#5e4630;--on:#c79a45;--knob:#fff6dc}
+.N{--ink:#2b1609;--soft:#4a2a14;--bg:#d9a868}.O{--ink:#fbeed2;--soft:#f0d9ae;--bg:#5a2c0d}
+#app.N{background:linear-gradient(118deg,#fff5 0,#fff0 24%,#fff0 60%,#fff2 72%,#fff0 80%),radial-gradient(ellipse at 45% 42%,#0000 52%,#4a210859),var(--spruce) center/cover}
+#app.O{background:linear-gradient(118deg,#fff4 0,#fff0 22%,#fff0 62%,#fff2 73%,#fff0 80%),radial-gradient(ellipse 74% 62% at 50% 50%,#0000 38%,#3a1705b0 78%,#140702f2 108%),var(--flame) center/cover}
+:is(.N,.O) .neck{box-shadow:0 0 0 1px #140d09,0 0 0 5px #e4c898,0 0 0 6px #140d09,0 9px 16px 5px #0009}
+:is(.N,.O) .neck .f{width:6px;background:linear-gradient(90deg,#5b4a26,#d9b968 25%,#fff8dc 45%,#b08d45 70%,#3b2e15);box-shadow:3px 0 4px #000b}
+:is(.N,.O) .strip .f{width:2.5px;box-shadow:1px 0 1px #000a}
+:is(.N,.O) .neck .n{width:10px;box-shadow:3px 0 5px #000a}:is(.N,.O) .strip .n{width:5px}
+:is(.N,.O) .s{background:linear-gradient(#0000 55%,#0007),repeating-linear-gradient(98deg,#73491c 0 1px,#f5d79c 1px 2px,#b98645 2px 3px);box-shadow:0 4px 4px #000a}
+:is(.N,.O) :is(.s1,.s2){background:linear-gradient(#fff,#a8a59e)}
+:is(.N,.O) .zoom .s3{height:3.4px!important}:is(.N,.O) .zoom .s4{height:4.2px!important}:is(.N,.O) .zoom .s5{height:5.2px!important}:is(.N,.O) .zoom .s6{height:6.2px!important}
+.N .neck .d{border-radius:0;width:calc(var(--ds)*1.5);height:calc(var(--ds)*1.5);clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)}
+.N .strip .d{--ds:8px}.O .neck .d{background:var(--pearl2);--pearl2:linear-gradient(130deg,#fff,#cfdbe4 30%,#f4e0ea 52%,#fffbe9 70%,#c9d6e2);box-shadow:inset 0 0 0 .5px #0006}.O .zoom .d{--ds:20px}
+:is(.N,.O) .m:not(.ok){box-shadow:0 0 0 2px #2b1609,0 0 16px 4px #ffd97a99}
+:is(.N,.O) .nums{margin:6px -6px 0;padding:3px 6px;background:#17100c;color:#f1e4c6;font-weight:700;font-size:15px}
+:is(.N,.O) .back,:is(.N,.O) .stage{font-weight:700}
+/* polished ebony with a gold line */
+:is(.N,.O) :is(.keys button,.dr button,.replay,.plate2),.N .deg{background:linear-gradient(160deg,#ffffff38,#ffffff08 32%,#0000 33%),var(--ebony) center/420px;color:#f6ecd8;border:1.5px solid #c79a45;box-shadow:inset 0 0 0 2px #120b07,0 5px 9px #0008;text-shadow:0 1px 1px #000}
+:is(.N,.O) .keys button{font-size:23px;font-weight:700}:is(.N,.O) .keys .two{font-size:18px}
+:is(.N,.O) .keys button:active,:is(.N,.O) .dr button:active,.N .deg:active{transform:translateY(2px);box-shadow:inset 0 0 0 2px #120b07,0 1px 3px #0009}
+:is(.N,.O) .say{font-size:24px;font-weight:700}
+:is(.N,.O).name .say:is(.ok,.bad),.O .say:is(.ok,.bad){background:var(--ok);color:#fff;border-radius:7px;text-shadow:none}:is(.N,.O).name .say.bad,.O .say.bad{background:var(--bad)}
+.O .say{background:linear-gradient(160deg,#ffffff30,#0000 33%),var(--ebony) center/420px;border:1.5px solid #c79a45;border-radius:7px;color:#f6ecd8}
+#app:is(.N,.O) .fbok{background:var(--ok);border-color:#fff}#app:is(.N,.O) .fbbad{background:var(--bad);border-color:#fff}
+#app:is(.N,.O) .replay:disabled{opacity:1;color:#a8977c;border-color:#7d6234}
+:is(.N,.O) .replay{font-size:22px}
+/* home */
+#app:is(.N,.O).home{padding-inline:0}:is(.N,.O).home>:not(.top){margin-inline:20px}
+:is(.N,.O) h1{font-size:25px;line-height:1.08;font-weight:700;margin-block:2px 16px}
+#app:is(.N,.O).name{gap:12px}:is(.N,.O).name .strip{margin-bottom:12px}
+.top{position:relative;height:250px;overflow:hidden;flex:none;margin-bottom:14px}
+.top .neck{position:absolute;left:0;top:59px;width:56%;height:132px;border-radius:0 4px 4px 0;z-index:1}.top .neck .s{display:none}
+.top .str{position:absolute;left:0;right:0;top:59px;height:132px;z-index:3}.top .str i{position:absolute;left:0;right:0;transform:translateY(-50%)}
+.ros{border-radius:50%;background:repeating-conic-gradient(#0008 0 .5deg,#0000 .5deg 15deg),var(--paua) center/260px;padding:20px;flex:none;
+ box-shadow:0 0 0 2px #f2dfb4,0 0 0 4px #1a0f08,0 0 0 5px #f2dfb4,0 0 0 11px #1a0f08,0 0 0 12.5px #f2dfb4}
+.ros>div{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 62% 70%,#3d2413,#170c06 55%,#080402);box-shadow:0 0 0 1.5px #f2dfb4,0 0 0 4px #1a0f08,0 0 0 5px #f2dfb4,inset 12px 16px 26px #000,inset -3px -4px 5px #d9a86855;display:grid;place-items:center}
+.top .ros{position:absolute;left:47%;top:15px;width:220px;height:220px}
+/* the maker's label you see through the soundhole */
+.label{background:radial-gradient(ellipse at 50% 40%,#fbf3dc,#eddcb4);color:#2b1609;border-radius:3px;padding:16px 18px;box-shadow:0 5px 10px #0007,inset 0 0 0 5px #fbf3dc,inset 0 0 0 6.5px #7a5a2a,inset 0 0 0 9px #fbf3dc,inset 0 0 0 9.8px #7a5a2a}
+:is(.N,.O) .two-up{gap:14px}:is(.N,.O) .tr b{font-size:19px;font-weight:700}.N .tr span{font-size:16px;color:#4a2a14}
+.plate2{border-radius:7px;padding:14px 16px}.O .tr span{font-size:16px;color:#e8d6b0}
+:is(.N,.O) .dr{gap:9px}:is(.N,.O) .dr button{font-size:23px;font-weight:700;min-height:60px}:is(.N,.O) .dr button:disabled{opacity:1;color:#b9a88b;border-color:#7d6234}:is(.N,.O) .dr small{font-size:15px}
+:is(.N,.O) .sl{font-size:21px;font-weight:700}:is(.N,.O) .sw{box-shadow:inset 0 2px 5px #000a,0 0 0 1.5px #c79a45}:is(.N,.O) .sw::after{background:var(--gold);box-shadow:0 2px 4px #000a}
+/* gold-covered pickups */
+.hb{position:absolute;top:43px;width:66px;height:164px;border-radius:9px;background:linear-gradient(100deg,#fff6,#fff0 35%),var(--gold);box-shadow:0 0 0 5px #17100c,0 0 0 6px #6b5122,0 8px 12px 5px #000a,inset 0 0 0 1.5px #fff8;z-index:2}
+.hb u{position:absolute;right:13px;width:12px;height:12px;border-radius:50%;transform:translateY(-50%);background:linear-gradient(35deg,#0000 44%,#4a340e 45% 56%,#0000 57%),radial-gradient(circle at 35% 30%,#fff6cf,#b98d3b);box-shadow:0 0 0 1px #6b4d18}
+/* 7A */
+.N .bigros{width:292px;height:292px;margin:12px auto 26px}.N .ros .say{color:#f6ecd8;font-size:27px;padding:0 24px;min-height:0}
+.N .ros .say.ok{color:#6fe3a5}.N .ros .say.bad{color:#ff9a98}
+.N .w{gap:12px}.N .deg span{background:linear-gradient(#ffffffb5,#ffffff8a),var(--paua) center/130px;-webkit-background-clip:text;background-clip:text;color:#0000;text-shadow:none;font-size:92px}
+#app .fbok.deg span,#app .fbbad.deg span{background:none;color:#fff}
+.O .w{gap:20px;padding:12px 8px;margin-top:16px}.O .deg{border-radius:14px;font-size:84px;color:#2b1609;background:linear-gradient(100deg,#fff7,#fff0 35%),var(--gold);box-shadow:0 0 0 6px #17100c,0 0 0 7.5px #8a6a30,0 12px 16px 6px #0009,inset 0 0 0 2px #fff5;text-shadow:0 1px 0 #fff8}
+#app.O .deg:is(.fbok,.fbbad){color:#fff;text-shadow:none}
+:is(.N,.O).dim .deg{opacity:1}:is(.N,.O).dim .deg:not(.fbok):not(.fbbad){filter:brightness(.84)}
+
+/* theme picker */
+#menu{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;width:min(360px,94vw);max-height:70vh;overflow:auto;background:#000;color:#fff;border-radius:20px;padding:8px;display:grid;grid-template-columns:1fr 1fr}
+#menu[hidden]{display:none}#menu button{min-height:44px;text-align:left;padding:0 12px;border-radius:10px}#menu [aria-pressed=true]{background:#fff;color:#000}
+#bar #name{width:auto;font-size:15px;min-height:48px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="device"><main id="app"></main></div>
+<aside id="panel">
+  <h2>Screen</h2><div id="tabs"></div>
+  <h2>Answer the current prompt</h2>
+  <button data-do="right">Right answer</button><button data-do="wrong">Wrong answer</button>
+  <button data-do="hold" id="hold">Hold feedback on screen</button>
+  <h2>State</h2><pre id="state"></pre>
+</aside>
+<div id="menu" hidden></div>
+<nav id="bar" aria-label="Prototype theme switcher"><button data-do="prev" aria-label="Previous theme">‹</button><button id="name" data-do="menu" aria-haspopup="true"></button><button data-do="next" aria-label="Next theme">›</button></nav>
+<script>
+{
+const THEMES={A:'Pickguard',B:'Side dots',C:'Gig poster',D:'Tweed amp',E:'Tab notebook',F:'Transit map',G:'Desk calculator',H:'Eighties shred',I:'Blueprint',J:'Jazz sleeve',K:'Pearl inlay',L:'Plain iOS',M:'Pedalboard',N:'Boutique acoustic',O:'Boutique electric'},SCREENS={home:'Home',name:'Name this fret',degree:'7A Degrees'};
+const NOTES=['C','C♯/D♭','D','D♯/E♭','E','F','F♯/G♭','G','G♯/A♭','A','A♯/B♭','B'];
+const OPEN=[4,11,7,2,9,4],INLAYS=[3,5,7,9,12,15,17,19,21],DEG={1:0,3:4,5:7};
+const FEEDBACK={ok:700,bad:1800};              // same as FEEDBACK_MS in the engine
+const COUNTED=34,TOTAL=156;                     // fake progress: 78 Positions x Name and Find
+const $=s=>document.querySelector(s),pick=a=>a[Math.random()*a.length|0];
+const params=new URLSearchParams(location.search);
+const read=()=>{const h=location.hash.slice(1).toUpperCase();return THEMES[h]?h:null};
+const q=(params.get('variant')||'').toUpperCase();
+let v=read()||(THEMES[q]?q:'A');
+const st={screen:SCREENS[params.get('screen')]?params.get('screen'):'home',silent:false,hold:false,pos:{string:3,fret:5},root:7,deg:3,playing:false,fb:null,shownAt:0};
+let timers=[],ctx=null;
+const later=(f,ms)=>timers.push(setTimeout(f,ms)),clear=()=>{timers.forEach(clearTimeout);timers=[]};
+const hush=()=>{try{ctx?.close()}catch{}ctx=null};
+
+/* ---- sound: a plain synth stand-in for the app's guitar samples ---- */
+function tone(m,at,len,vol){
+  const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+at;
+  o.type='triangle';o.frequency.value=440*2**((m-69)/12);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+len)}
+function hear(){
+  hush();st.playing=true;
+  try{ctx=new AudioContext();ctx.resume();const r=48+st.root;
+    [0,5,7,0].forEach((c,i)=>[0,4,7].forEach(n=>tone(r+c+n,i*.55,.6,.09)));
+    tone(r+12+DEG[st.deg],2.5,1.1,.2)}catch{}
+  later(()=>{st.playing=false;st.shownAt=Date.now();draw()},2700)}
+
+/* ---- fake drill flow ---- */
+function next(){
+  clear();st.fb=null;
+  if(st.screen==='name'){let p;do p={string:1+(Math.random()*6|0),fret:Math.random()*13|0};while(p.string===st.pos.string&&p.fret===st.pos.fret);st.pos=p;st.shownAt=Date.now()}
+  if(st.screen==='degree'){st.root=Math.random()*12|0;st.deg=pick([1,3,5]);hear()}
+  draw()}
+const expected=()=>st.screen==='name'?(OPEN[st.pos.string-1]+st.pos.fret)%12:st.deg;
+function answer(a){
+  if(st.fb||st.playing||st.screen==='home')return;
+  const ok=a===expected();st.fb={ok,a,s:((Date.now()-st.shownAt)/1000).toFixed(1)};draw();
+  if(!st.hold)later(next,FEEDBACK[ok?'ok':'bad'])}
+function go(s){hush();st.playing=false;st.screen=s;next()}
+/* side-panel shortcut: skips the Cadence and answers the Prompt on screen */
+function force(ok){
+  if(st.screen==='home')return;
+  clear();hush();st.playing=false;st.fb=null;if(!st.shownAt)st.shownAt=Date.now();
+  const e=expected();answer(ok?e:st.screen==='name'?(e+3)%12:e===1?5:1)}
+
+/* ---- neck: nut left, high E on top, every cell (open string too) the same width ---- */
+function neck(from,to,cls,marks=[]){
+  const n=to-from+1,x=f=>(f-from+.5)/n*100,y=s=>(s-.5)/6*100;let h='';
+  for(let f=from;f<to;f++)h+=`<i class="${f===0?'n':'f'}" style="left:${(f-from+1)/n*100}%"></i>`;
+  for(const f of INLAYS)if(f>=from&&f<=to)for(const t of f===12?[33.33,66.67]:[50])if(v==='B'||!marks.some(m=>m.fret===f&&Math.abs(y(m.string)-t)<12))h+=`<i class="d ${t<50?'l':t>50?'r':''}" style="left:${x(f)}%;top:${t}%"></i>`;
+  for(let s=1;s<7;s++)h+=`<i class="s s${s}" style="top:${y(s)}%;height:${(1+(s-1)*.5)*(cls==='zoom'?1:.55)}px"></i>`;
+  for(const m of marks)h+=`<i class="m ${m.c}" style="left:${x(m.fret)}%;top:${y(m.string)}%">${cls==='zoom'?m.t:''}</i>`;
+  return `<div class="neck ${cls}" role="img" aria-label="Frets ${from} to ${to}${marks[0]?`, string ${marks[0].string} fret ${marks[0].fret} marked`:''}">${h}</div>`}
+
+const fbClass=k=>!st.fb?'':k===expected()?'fbok':k===st.fb.a?'fbbad':'';
+const back='<button class="back" data-go="home">‹ Drills</button>';
+const say=(idle,name)=>`<p class="say ${st.fb?(st.fb.ok?'ok':'bad'):''}" aria-live="polite">${!st.fb?idle:st.fb.ok?`✓ ${name}, ${st.fb.s} s`:`✗ It’s ${name}`}</p>`;
+const silent='<button class="sw" id="sw" role="switch" aria-label="Silent Mode" data-do="silent"></button>';
+
+/* ---- Name this fret: one layout for all themes (SPEC section 5) ---- */
+function nameScreen(){
+  const {fret}=st.pos,from=Math.min(Math.max(fret-2,0),18),n=NOTES[expected()];
+  const m=[{...st.pos,c:st.fb?'ok':'',t:st.fb?n.split('/')[0]:''}];
+  return back+neck(0,22,'strip',m)+`<div>${neck(from,from+4,'zoom',m)}<div class="nums" style="grid-template-columns:repeat(5,1fr)">${[0,1,2,3,4].map(i=>`<span>${from+i}</span>`).join('')}</div></div>`
+   +say('Name the highlighted note',n.replace('/',' / '))
+   +`<div class="keys">${NOTES.map((t,i)=>`<button data-a="${i}" aria-label="${t}" class="${t[1]?'two ':''}${fbClass(i)}">${v==='C'?t.replace('/','<br>'):t}</button>`).join('')}</div>`}
+
+/* ---- 7A Degrees: structure differs per theme ---- */
+function degreeScreen(){
+  const off=st.playing||st.fb,name=`${st.deg} in ${NOTES[st.root].split('/')[0]} major`;
+  const b=(d,inner=d,style='')=>`<button class="deg ${fbClass(d)}" style="${style}" data-a="${d}" aria-label="Degree ${d}" ${off?'disabled':''}>${inner}</button>`;
+  const poles='<u></u><u></u><u></u>';
+  const body={
+    A:()=>`<div class="pick">${[1,3,5].map(d=>b(d,poles+d+poles)).join('')}</div>`,
+    B:()=>`<div class="stair"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M18 82L50 50L82 18" stroke="#6d5c98" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>${[[1,18,82],[3,50,50],[5,82,18]].map(([d,x,y])=>b(d,d,`left:${x}%;top:${y}%`)).join('')}</div>`,
+    C:()=>`<div class="stack">${[1,3,5].map(d=>b(d)).join('')}</div>`}[v]?.()??`<div class="w">${[1,3,5].map(d=>b(d)).join('')}</div>`;
+  if(v==='N')return back+'<p class="stage">Level 7A Degrees, Stage 1</p><div class="ros bigros"><div>'+say(st.playing?'Listen…':'Which Degree?',name)+`</div></div><div class="w">${[1,3,5].map(d=>b(d,`<span>${d}</span>`)).join('')}</div><button class="replay" data-do="replay" ${off?'disabled':''}>Replay</button>`;
+  return back+'<p class="stage">Level 7A Degrees, Stage 1</p>'+say(st.playing?'Listen…':'Which Degree?',name)
+   +body+`<button class="replay" data-do="replay" ${off?'disabled':''}>Replay</button>`}
+
+/* ---- Home: structure differs per theme ---- */
+function knob(frac,label){
+  const pt=(d,r)=>{const t=(d-90)*Math.PI/180;return [62+r*Math.cos(t),62+r*Math.sin(t)]};let t='';
+  for(let i=0;i<=10;i++){const d=-140+28*i;t+=`<path d="M${pt(d,48)}L${pt(d,55)}" stroke="#17242b" stroke-width="${i%5?1.5:3}"/>`}
+  const a=-140+280*frac;
+  return `<svg viewBox="0 0 124 116" role="img" aria-label="${label}">${t}<circle cx="62" cy="65" r="42" fill="#c4c1b3"/><circle cx="62" cy="62" r="42" fill="#fffef8" stroke="#a5a294"/><circle cx="62" cy="62" r="28" fill="#eeebdf" stroke="#cfccbe"/><path d="M${pt(a,20)}L${pt(a,38)}" stroke="#17356e" stroke-width="5" stroke-linecap="round"/></svg>`}
+const lit=i=>{const f=i%13,s=i/13|0;return f<4&&s>1&&(f+s)%5?'lit':f<6&&(f*s)%3===1?'half':''};
+const findOff=()=>st.silent?'':'disabled';
+const homes={
+A:()=>`<h1>Fender American Ultra II Stratocaster</h1>${neck(0,12,'strip')}
+<div class="guard"><div class="knobs">
+<div class="knob">${knob(COUNTED/TOTAL,`${COUNTED} of ${TOTAL}`)}<b>Fretboard Track</b><span>Level 1 Notes, Stage 1<br>Frets 0–12<br>${COUNTED} of ${TOTAL} Items toward Mastery</span></div>
+<div class="knob">${knob(1/3,'1 of 3')}<b>Ear Track</b><span>Level 7A Degrees, Stage 1<br>1, 3, 5 in major</span></div></div>
+<div class="row"><span>Silent Mode</span>${silent}</div>
+<div class="go"><button data-go="name">Name this fret</button><button ${findOff()}>Find on string</button>${st.silent?'':'<p class="hint">Turn on Silent Mode to find notes by tap.</p>'}<button data-go="degree">Degrees</button></div></div>`,
+B:()=>`<h1>Fender American Ultra II Stratocaster</h1>
+<p class="big">Level 1 Notes<br>Stage 1</p><p>${COUNTED} of ${TOTAL} Items toward Mastery, frets 0–12</p>
+<div class="field" role="img" aria-label="Positions in frets 0 to 12; brighter dots count toward Mastery">${Array.from({length:78},(_,i)=>`<i class="${lit(i)}"></i>`).join('')}</div>
+<p class="ear"><b>Level 7A Degrees, Stage 1</b>1, 3, 5 in major</p>
+<div class="list"><div>Silent Mode ${silent}</div><button data-go="name">Name this fret</button><button ${findOff()}>Find on string ${st.silent?'':'<small>needs Silent Mode</small>'}</button><button data-go="degree">Degrees</button></div>`,
+C:()=>`<h1>Fender American Ultra II Stratocaster</h1>
+<div class="bill"><button data-go="name">Name this fret</button><button ${findOff()}>Find on string${st.silent?'':'<small>Turn on Silent Mode to find notes by tap.</small>'}</button><button data-go="degree">Degrees</button></div>
+<div class="foot"><div><b>Fretboard Track</b>Level 1 Notes, Stage 1, frets 0–12<strong>${COUNTED}/${TOTAL}</strong>Items toward Mastery</div><div><b>Ear Track</b>Level 7A Degrees, Stage 1<strong>1 3 5</strong>in major</div></div>
+<div class="row"><span>Silent Mode</span>${silent}</div>`};
+
+const GTR='<h1>Fender American Ultra II Stratocaster</h1>',ITEMS=`${COUNTED} of ${TOTAL} Items toward Mastery`;
+const FT=`<div class="tr"><b>Fretboard Track</b><span>Level 1 Notes, Stage&nbsp;1</span><span>Frets 0–12</span><span>${ITEMS}</span></div>`;
+const ET='<div class="tr"><b>Ear Track</b><span>Level 7A Degrees, Stage&nbsp;1</span><span>1, 3, 5 in major</span></div>';
+const both=`<div class="two-up">${FT}${ET}</div>`,SL=`<div class="sl"><span>Silent Mode</span>${silent}</div>`;
+const drills=()=>`<div class="dr"><button data-go="name">Name this fret</button><button ${findOff()}><span>Find on string</span>${st.silent?'':'<small>Turn on Silent Mode to find notes by tap.</small>'}</button><button data-go="degree">Degrees</button></div>`;
+const line=(t,c,l)=>`<div class="line" style="--l:${c}"><b>${t}</b>${l.map((x,i)=>`<p class="${i?'':'here'}">${x}</p>`).join('')}</div>`;
+Object.assign(homes,{
+D:()=>`<div class="plate">${GTR}${both}</div><div class="cloth">${drills()}</div>${SL}`,
+E:()=>GTR+neck(0,12,'strip')+FT+ET+drills()+SL,
+F:()=>GTR+line('Fretboard Track','#0a5bd3',[`1 Notes, Stage 1: ${COUNTED} of ${TOTAL} Items`,'2 Octaves','3 Intervals','4 Triads and inversions','5 7th arpeggios','6 Scales and modes'])+line('Ear Track','#f39200',['7A Degrees, Stage 1: 1, 3, 5 in major','7B Melodies','7C Progressions'])+drills()+SL,
+G:()=>GTR+`<div class="holes" role="img" aria-label="${ITEMS}">${Array.from({length:TOTAL},(_,i)=>`<i class="${i<COUNTED?'on':''}"></i>`).join('')}</div>`+both+drills()+SL,
+H:()=>GTR+drills()+both+SL,
+I:()=>GTR+neck(0,12,'strip')+`<div class="dim-l">Frets 0–12: ${ITEMS}</div><div class="tr"><b>Level 1 Notes, Stage 1</b><span>Fretboard Track</span></div><div class="tr"><b>Level 7A Degrees, Stage 1</b><span>Ear Track: 1, 3, 5 in major</span></div>`+drills()+SL,
+J:()=>GTR+`<div class="cover"><em aria-hidden="true">1</em><div class="tr"><b>Level 1 Notes</b><span>Fretboard Track, Stage 1</span><span>Frets 0–12</span><span>${ITEMS}</span></div></div><div class="tr ear2"><b>Level 7A Degrees</b><span>Ear Track, Stage 1: 1, 3, 5 in major</span></div>`+drills()+SL,
+K:()=>GTR+neck(0,12,'strip')+both+drills()+SL,
+L:()=>GTR+`<div class="grp"><div class="tr"><b>Fretboard Track</b><span>Level 1 Notes, Stage 1, frets 0–12</span><span>${ITEMS}</span><div class="pg"><i style="width:${COUNTED/TOTAL*100}%"></i></div></div>${ET}</div><div class="grp">${SL}</div>`+drills(),
+M:()=>GTR+both+drills()+SL});
+
+/* ---- woods: drawn once, on first use. Grain runs along the strings, as on a real top. ---- */
+let wooded=false;
+function woods(){
+  if(wooded)return;wooded=true;
+  const R=new Float32Array(65536);let q=7;for(let i=0;i<65536;i++){q=(q*16807)%2147483647;R[i]=q/2147483647}
+  const sm=t=>t*t*(3-2*t),N=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),u=sm(x-a),w=sm(y-b),h=(i,j)=>R[((j&255)<<8)|(i&255)];
+    return (h(a,b)*(1-u)+h(a+1,b)*u)*(1-w)+(h(a,b+1)*(1-u)+h(a+1,b+1)*u)*w};
+  const mix=(a,b,t)=>a.map((c,i)=>c+(b[i]-c)*t),cl=t=>t<0?0:t>1?1:t;
+  const paint=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),d=g.createImageData(w,h);
+    for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++){const p=f(x,y);d.data[k++]=p[0];d.data[k++]=p[1];d.data[k++]=p[2];d.data[k++]=255}
+    g.putImageData(d,0,0);return `url(${c.toDataURL('image/jpeg',.9)})`};
+  const W=640,H=1392,mid=H/2,k=1.6;                              // k: texture px per pt
+  const spruce=paint(W,H,(x,y)=>{const m=Math.abs(y-mid)/k,X=x/k;           // mirrored about the centre joint
+    const v=m+7*N(X/520,m/160),ring=v/(2.5+m/210)+1.6*N(3,v/26),i=Math.floor(ring),t=ring-i;
+    const d=(.16+.34*R[(i*37)&65535])*Math.pow(t,3)+.07*N(X/120,m*1.6)+.13*N(X/420,m/60)+.10*N(X/5.5,m/38)*cl(N(X/110,m/46)*2-.7)+(m<.6?.22:0);
+    return mix([240,199,136],[142,84,38],cl(d))});
+  const ebony=paint(640,420,(x,y)=>{const v=y+9*N(x/240,y/60),s=N(x/420,v/9)*.6+N(x/300,v/3)*.4;
+    const pore=N(x/16,y*.9)>.8?.5:0;return mix(mix([20,15,13],[66,47,36],cl((s-.42)*1.7)),[8,5,4],pore)});
+  const flame=paint(W,H,(x,y)=>{const m=Math.abs(y-mid)/k,X=x/k;
+    const bend=13*N(m/85,X/190)+4*N(m/20,X/50)+m*.10,a=N((X+bend)/6.2,m/95),b=N((X+bend)/15+40,m/130);
+    const f=sm(cl((a*.62+b*.38-.18)*1.45)),g=.16*N(X/70,m*1.2)+.10*N(X/6,m*.8)+.14*N(X/200,m/40);
+    return mix(mix([158,82,24],[246,184,88],f),[74,32,8],cl(g+(m<.6?.3:0)))});
+  /* abalone, kept to blue, violet and silver so it never reads as right-answer green */
+  const paua=paint(260,260,(x,y)=>{const wx=x+40*N(x/38,y/38),wy=y+40*N(x/34+50,y/34),h=N(wx/30,wy/22),l=N(wx/9+9,wy/26),e=Math.sin((wx*.35+wy*.8)/5+9*h);
+    return mix(mix(mix([26,92,150],[104,176,222],l),mix([98,74,168],[226,176,214],l),cl((h-.4)*3)),[232,242,248],cl(.22+e*.3+(l-.5)*.7))});
+  const el=document.createElement('style');el.textContent=`:root{--spruce:${spruce};--ebony:${ebony};--flame:${flame};--paua:${paua}}`;document.head.append(el)}
+const overStrings=()=>`<div class="str">${[1,2,3,4,5,6].map(i=>`<i class="s s${i}" style="top:${(i-.5)/6*100}%;height:${1.2+(i-1)*.55}px"></i>`).join('')}</div>`;
+const pup=l=>`<div class="hb" style="left:${l}">${[1,2,3,4,5,6].map(i=>`<u style="top:${16+(i-.5)*22}px"></u>`).join('')}</div>`;
+Object.assign(homes,{
+N:()=>GTR+`<div class="top">${neck(12,20,'strip')}<div class="ros"><div></div></div>${overStrings()}</div><div class="label">${both}</div>`+drills()+SL,
+O:()=>GTR+`<div class="top">${neck(12,21,'strip')}${pup('61%')}${pup('84%')}${overStrings()}</div><div class="plate2">${both}</div>`+drills()+SL});
+
+function draw(){
+  if(v>'M')woods();
+  const a=$('#app');a.className=`${v} ${v>'C'?'n':''} ${st.screen} ${st.playing?'dim':''}`;
+  a.innerHTML=st.screen==='home'?homes[v]():st.screen==='name'?nameScreen():degreeScreen();
+  $('#sw')?.setAttribute('aria-checked',st.silent);
+  $('#name').textContent=`${v}: ${THEMES[v]}`;$('#menu').innerHTML=Object.entries(THEMES).map(([k,t])=>`<button data-theme-key="${k}" aria-pressed="${k===v}">${k}: ${t}</button>`).join('');$('#hold').setAttribute('aria-pressed',st.hold);
+  $('#tabs').innerHTML=Object.entries(SCREENS).map(([k,t])=>`<button data-go="${k}" aria-pressed="${k===st.screen}">${t}</button>`).join('');
+  $('#state').textContent=JSON.stringify({variant:v,...st},null,1).replace(/[{}"]/g,'').trim()}
+function theme(d,to){const k=Object.keys(THEMES);v=to||k[(k.indexOf(v)+d+k.length)%k.length];
+  try{const u=new URL(location);u.hash='';u.searchParams.set('variant',v);history.replaceState(null,'',u)}catch{}draw()}
+
+const acts={menu(){$('#menu').hidden=!$('#menu').hidden},prev:()=>theme(-1),next:()=>theme(1),right:()=>force(true),wrong:()=>force(false),
+  silent(){st.silent=!st.silent;draw()},replay(){clear();hear();draw()},
+  hold(){st.hold=!st.hold;if(st.fb){if(st.hold)clear();else return next()}draw()}};
+addEventListener('click',e=>{const b=e.target.closest('button');if(b?.id!=='name')$('#menu').hidden=true;if(!b||b.disabled)return;
+  if(b.dataset.themeKey)return theme(0,b.dataset.themeKey);
+  if(b.dataset.go)go(b.dataset.go);else if(b.dataset.a)answer(+b.dataset.a);else acts[b.dataset.do]?.()});
+addEventListener('keydown',e=>{if(e.target.closest?.('input,textarea,[contenteditable]'))return;
+  if(e.key==='ArrowLeft')theme(-1);if(e.key==='ArrowRight')theme(1)});
+addEventListener('hashchange',()=>{const h=read();if(h){v=h;draw()}});
+function fit(){const phone=innerWidth<600;document.body.classList.toggle('phone',phone);
+  $('#device').style.transform=`translate(-50%,-50%) scale(${Math.min(1,(innerHeight-100)/894)})`}
+addEventListener('resize',fit);fit();
+if(st.screen==='degree')next();else{st.shownAt=Date.now();draw()}
+/* ?fb=right|wrong opens a drill with feedback held, for comparing screenshots */
+if(params.get('fb')){st.hold=true;acts[params.get('fb')]?.()}
+}
+</script>
+</body>
+</html>
