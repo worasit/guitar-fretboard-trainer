@@ -6,5 +6,5 @@ Mastery is still derived from stored Attempts and can be lost, but what it earns
 
 - Cleared is keyed by Track, Level and Stage, not by Guitar Profile: it belongs to the guitarist.
 - Unlocks go in order. Mastery on a Stage that is not yet Unlocked is recorded only when the Stage is Unlocked, so one Attempt can clear several Stages in turn.
-- Sessions schedule from every Unlocked Stage, so Cleared Stages keep being reviewed by the due-first rule. (Not built yet: Prompts still come from the furthest Unlocked Stage only, until each Prompt carries its own Stage.)
+- Sessions schedule from every Unlocked Stage, so Cleared Stages keep being reviewed by the due-first rule. Each Prompt carries its own Stage, which sets the frets it is shown and judged on.
 - Stores that predate Cleared are seeded from Mastery as it stands when the Practice Engine first starts on them, dated then, rather than by replaying history. The migration only creates the table: Mastery depends on the Guitar Profile, which SQL cannot see, and the engine seeds before it records any Attempt, so the result is the same.

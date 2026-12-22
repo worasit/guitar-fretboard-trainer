@@ -54,9 +54,24 @@ export const stageItems = (profile: GuitarProfile, stage: Stage): Item[] =>
 
 export type TrackProgress = { readonly stage: Stage } & StageMastery;
 
+type StageRef = Pick<Stage, 'level' | 'stage'>;
+
+/** Whether two refer to the same Stage of a Track. */
+export const sameStage = (a: StageRef, b: StageRef) => a.level === b.level && a.stage === b.stage;
+
+/** Whether Stage `a` comes no later than Stage `b`: Levels in order, then Stages within a Level. */
+const notAfter = (a: StageRef, b: StageRef) => a.level < b.level || (a.level === b.level && a.stage <= b.stage);
+
+/**
+ * The Fretboard Stages open to Sessions: the one the guitarist is on and every Stage
+ * before it, since each of those is Cleared (ADR 0003).
+ */
+export const unlockedStages = (profile: GuitarProfile, current: Stage): Stage[] =>
+  level1Stages(profile).filter((stage) => notAfter(stage, current));
+
 /** Whether a Fretboard Stage is among these Clears. */
-const isCleared = ({ level, stage }: Stage, cleared: readonly StageClear[]) =>
-  cleared.some((c) => c.track === 'fretboard' && c.level === level && c.stage === stage);
+const isCleared = (stage: Stage, cleared: readonly StageClear[]) =>
+  cleared.some((c) => c.track === 'fretboard' && sameStage(c, stage));
 
 /**
  * Where the guitarist is on the Fretboard Track: the first Stage neither

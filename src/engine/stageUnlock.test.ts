@@ -2,7 +2,7 @@ import { type GuitarProfile, STRAT } from '../instrument/guitarProfile';
 import { fretboardProgress, level1Stages } from './curriculum';
 import { fakePorts } from './fakes';
 import { createPracticeEngine, FEEDBACK_MS, type PracticeEngine } from './practiceEngine';
-import type { Attempt, Direction } from './practice';
+import type { Attempt, Direction, Prompt } from './practice';
 import { noteOnChart } from './stage1Chart';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -65,12 +65,15 @@ describe('Practice Engine — Stages', () => {
 
   it('says so the moment an Attempt masters Stage 1, then moves on to Stage 2', () => {
     // 140 of 156 Items are past the spaced gate, one short of 90%. One more Name
-    // Item was answered on day 0 only, so it is due today and asked first.
+    // Item was answered on day 0 only, so it is due today and asked first. The rest
+    // were first answered today: not yet counted, and not due, so after the Clear
+    // they rank behind Stage 2's untried Items.
     const names = itemIds('name');
     const last = names.pop()!;
     const { engine, clock } = setup([
       ...spaced([...itemIds('find'), ...names.slice(0, 62)]),
       correct(last, 0),
+      ...names.slice(62).map((id) => correct(id, 2 * DAY - 1)),
     ]);
     engine.start();
     const prompt = currentPrompt(engine);
@@ -132,6 +135,33 @@ const setupOn = (profile: GuitarProfile, attempts: Attempt[]) => {
 
 const wrong = (itemId: string, at: number): Attempt => ({ ...correct(itemId, at), correct: false });
 
+type Clock = ReturnType<typeof fakePorts>['clock'];
+
+/** Answers the uke's Prompts correctly until one meets `done` (at most 100); returns its fret. */
+const answerUntil = (engine: PracticeEngine, clock: Clock, done: (prompt: Prompt) => boolean) => {
+  for (let i = 0; i < 100 && !done(currentPrompt(engine)); i++) {
+    engine.answerTap(ukeNote(currentPrompt(engine).item.position.fret));
+    clock.advance(FEEDBACK_MS.correct);
+  }
+  expect(done(currentPrompt(engine))).toBe(true);
+  return currentPrompt(engine).item.position.fret;
+};
+
+/** Answers Stage 1 reviews on the uke until a Stage 2 Prompt comes up; returns its fret. */
+const untilStage2 = (engine: PracticeEngine, clock: Clock) =>
+  answerUntil(engine, clock, (prompt) => prompt.stage.stage === 2);
+
+/** A Find engine by Tap on day 2, on Stage 2 (Stage 1 Cleared), with these Attempts. */
+const setupFind = (attempts: Attempt[]) => {
+  const ports = fakePorts();
+  ports.store.saveSettings({ silentMode: true });
+  attempts.forEach((a) => ports.store.recordAttempt(a));
+  ports.store.clearStage({ track: 'fretboard', level: 1, stage: 1, at: DAY });
+  ports.clock.advance(2 * DAY);
+  const engine = createPracticeEngine({ profile: STRAT, ports, drill: 'find' });
+  return { engine, ...ports };
+};
+
 describe('Practice Engine — Unlocks ratchet', () => {
   it('stays on Stage 2 once Stage 1 is Cleared, even after Stage 1 slips below Mastery', () => {
     // Free Practice then missed 20 Stage 1 Name Items: 136 of 156 count, under 90%.
@@ -173,6 +203,54 @@ describe('Practice Engine — Unlocks ratchet', () => {
   });
 });
 
+describe('Practice Engine — every Unlocked Stage', () => {
+  it('asks a due Stage 1 Item while the guitarist is on Stage 2, and the Prompt carries Stage 1', () => {
+    // Stage 1 is Cleared; one of its Items was missed yesterday, so it is due at once.
+    const { engine } = setup([wrong('fretboard/L1/name/s3f5', DAY)], [1]);
+
+    engine.start();
+
+    expect(engine.getState().stage.stage).toBe(2);
+    expect(currentPrompt(engine).item.id).toBe('fretboard/L1/name/s3f5');
+    expect(currentPrompt(engine).stage).toEqual({ level: 1, stage: 1, frets: { from: 0, to: 12 } });
+  });
+
+  it('judges a Stage 1 Find Prompt on Stage 1’s Positions while the guitarist is on Stage 2', () => {
+    // C on string 3 (G) is fret 5 in Stage 1 and fret 17 in Stage 2.
+    const { engine } = setupFind([wrong('fretboard/L1/find/s3f5', DAY)]);
+    engine.start();
+    expect(currentPrompt(engine).item.id).toBe('fretboard/L1/find/s3f5');
+
+    engine.answerTapPosition({ string: 3, fret: 5 });
+
+    expect(engine.getState().feedback).toMatchObject({ correct: true, positions: [{ string: 3, fret: 5 }] });
+  });
+
+  it('marks the same note in Stage 2 wrong for a Stage 1 Prompt, and reveals it in Stage 1', () => {
+    const { engine } = setupFind([wrong('fretboard/L1/find/s3f5', DAY)]);
+    engine.start();
+
+    engine.answerTapPosition({ string: 3, fret: 17 });
+
+    expect(engine.getState().feedback).toMatchObject({ correct: false, positions: [{ string: 3, fret: 5 }] });
+  });
+
+  it('still never asks Find on the same string twice running, across Stages', () => {
+    // Both are due: the Stage 1 Item more overdue, then a Stage 2 Item on the same string.
+    const { engine, clock } = setupFind([
+      wrong('fretboard/L1/find/s3f5', DAY - 1),
+      wrong('fretboard/L1/find/s3f17', DAY),
+    ]);
+    engine.start();
+    expect(currentPrompt(engine).item.id).toBe('fretboard/L1/find/s3f5');
+
+    engine.answerTapPosition({ string: 3, fret: 5 });
+    clock.advance(FEEDBACK_MS.correct);
+
+    expect(currentPrompt(engine).item.position.string).not.toBe(3);
+  });
+});
+
 describe('Practice Engine — Stage news', () => {
   it('keeps the Cleared Stage on screen until the next Prompt, so the feedback still matches it', () => {
     const names = itemIds('name');
@@ -192,8 +270,8 @@ describe('Practice Engine — Stage news', () => {
     expect(fretboardProgress(UKE, store.attempts(), store.cleared())).toMatchObject({ mastered: true });
     engine.start();
 
-    // Miss one, answer the other, then get the missed one right: Mastery is back.
-    const missed = currentPrompt(engine).item.position.fret;
+    // Miss a Stage 2 Item, answer another, then get the missed one right: Mastery is back.
+    const missed = untilStage2(engine, clock);
     engine.answerTap(ukeNote(missed) === 'F' ? 'G' : 'F');
     expect(fretboardProgress(UKE, store.attempts(), store.cleared()).mastered).toBe(false);
     clock.advance(FEEDBACK_MS.wrong);
@@ -209,17 +287,14 @@ describe('Practice Engine — Stage news', () => {
   it('does not say so again after a restart either: the news is once ever', () => {
     const { engine, clock, store, player, pitchSource } = setupOn(UKE, [...ukeStage1, ...ukeStage2]);
     engine.start();
-    const missed = currentPrompt(engine).item.position.fret;
+    const missed = untilStage2(engine, clock);
     engine.answerTap(ukeNote(missed) === 'F' ? 'G' : 'F');
     engine.dispose();
 
     // The app restarts with Mastery lost, then the miss is put right.
     const restarted = createPracticeEngine({ profile: UKE, ports: { clock, store, player, pitchSource } });
     restarted.start();
-    while (currentPrompt(restarted).item.position.fret !== missed) {
-      restarted.answerTap(ukeNote(currentPrompt(restarted).item.position.fret));
-      clock.advance(FEEDBACK_MS.correct);
-    }
+    answerUntil(restarted, clock, (prompt) => prompt.item.position.fret === missed);
     restarted.answerTap(ukeNote(missed));
 
     expect(fretboardProgress(UKE, store.attempts(), store.cleared()).mastered).toBe(true);
