@@ -1,4 +1,4 @@
-import { expoVoices } from './audio/expoVoices';
+import { nativeStrike } from './audio/nativeStrike';
 import { createSampledPlayer } from './audio/sampledPlayer';
 import type { Clock, PitchSource, Ports } from './engine/ports';
 import { openExpoSqlDatabase } from './storage/expoSqlDatabase';
@@ -18,7 +18,7 @@ const noPitchSource: PitchSource = { subscribe: () => () => {} };
 /** The ports the app runs with on device. */
 export const systemPorts = (): Ports => ({
   pitchSource: noPitchSource,
-  player: createSampledPlayer({ voice: expoVoices(), clock: systemClock }),
+  player: createSampledPlayer({ strike: nativeStrike(), clock: systemClock }),
   store: new SqliteStore(openExpoSqlDatabase('fretboard.db')),
   clock: systemClock,
 });
