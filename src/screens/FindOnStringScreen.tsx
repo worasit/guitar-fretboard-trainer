@@ -3,16 +3,20 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { midiAt } from '../engine/fretboard';
-import { type PracticeEngine, STAGE_1_FRETS } from '../engine/practiceEngine';
+import type { PracticeEngine } from '../engine/practiceEngine';
 import { pitchClassOf, spellingsOf } from '../engine/theory';
 import type { GuitarProfile } from '../instrument/guitarProfile';
 import { Neck } from '../neck/Neck';
+import { MasteredBanner } from './MasteredBanner';
 
 type Props = { engine: PracticeEngine; profile: GuitarProfile };
 
 /** Landscape Find-on-string by Tap: whole-neck minimap, the Stage's fret window, one tappable string. Judging stays in the engine. */
 export function FindOnStringScreen({ engine, profile }: Props) {
-  const { prompt, feedback: anyFeedback } = useSyncExternalStore(engine.subscribe, engine.getState);
+  const { stage, masteredStage, prompt, feedback: anyFeedback } = useSyncExternalStore(
+    engine.subscribe,
+    engine.getState,
+  );
   const feedback = anyFeedback?.direction === 'find' ? anyFeedback : null;
 
   useEffect(() => {
@@ -32,6 +36,7 @@ export function FindOnStringScreen({ engine, profile }: Props) {
     <View style={styles.screen}>
       <Neck profile={profile} size="compact" positions={feedback?.positions} />
 
+      {masteredStage && <MasteredBanner stage={masteredStage} />}
       <View style={styles.status}>
         <Text style={styles.prompt}>{`${note} on string ${position.string}`}</Text>
         {feedback && (
@@ -50,7 +55,7 @@ export function FindOnStringScreen({ engine, profile }: Props) {
 
       <Neck
         profile={profile}
-        fretRange={STAGE_1_FRETS}
+        fretRange={stage.frets}
         positions={feedback?.positions}
         tappableString={position.string}
         onTapPosition={engine.answerTapPosition}
