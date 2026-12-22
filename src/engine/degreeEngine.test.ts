@@ -4,9 +4,9 @@ import { createDegreeEngine, type DegreeEngine } from './degreeEngine';
 import { FEEDBACK_MS } from './practiceEngine';
 import { cadence, degreeSemitones, majorKeyName, pitchClassOf } from './theory';
 
-const setup = () => {
+const setup = ({ random }: { random?: () => number } = {}) => {
   const ports = fakePorts();
-  const engine = createDegreeEngine({ ports });
+  const engine = createDegreeEngine({ ports, random });
   return { engine, ...ports };
 };
 
@@ -141,7 +141,7 @@ describe('Degree Engine — 7A Degrees by Tap', () => {
 
     expect(player.played.slice(playedBefore)).toEqual(player.played.slice(0, playedBefore));
     clock.advance(FEEDBACK_MS.wrong);
-    expect(currentPrompt(engine)).not.toBe(first);
+    expect(currentPrompt(engine).tonicMidi).not.toBe(first.tonicMidi); // the key always changes
   });
 
   it('replays the same Prompt on request, without moving on', async () => {
@@ -202,11 +202,25 @@ describe('Degree Engine — 7A Degrees by Tap', () => {
     await settle();
     clock.advance(FEEDBACK_MS.wrong);
 
-    expect(currentPrompt(engine).item).not.toBe(first.item);
+    expect(currentPrompt(engine).tonicMidi).not.toBe(first.tonicMidi);
+  });
+
+  it('may ask the same Degree twice running, in another key', async () => {
+    const { engine, clock } = setup({ random: () => 0 });
+    engine.start();
+    await settle();
+    const first = currentPrompt(engine);
+
+    engine.answerDegree(first.item.degree);
+    clock.advance(FEEDBACK_MS.correct);
+
+    expect(currentPrompt(engine).item).toBe(first.item);
+    expect(currentPrompt(engine).tonicMidi).not.toBe(first.tonicMidi);
   });
 
   it('schedules every Stage 1 Item', async () => {
-    const { engine, clock } = setup();
+    let draws = 0;
+    const { engine, clock } = setup({ random: () => (draws++ * 0.618) % 1 }); // spread evenly over [0, 1)
     engine.start();
     const asked = new Set<string>();
 
