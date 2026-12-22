@@ -148,3 +148,9 @@ describe('Scheduler', () => {
     expect(pickItem([a, b], [], on(1), () => 0.99)).toBe(b);
   });
 });
+
+describe('Mastery of an empty Stage', () => {
+  it('is never reached: there is nothing to master', () => {
+    expect(stageMastery([], [])).toEqual({ mastered: false, counted: 0, total: 0 });
+  });
+});

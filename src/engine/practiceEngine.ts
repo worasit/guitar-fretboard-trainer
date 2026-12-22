@@ -1,5 +1,12 @@
 import { type GuitarProfile, type Position, samePosition } from '../instrument/guitarProfile';
-import { fretboardProgress, type Stage, stageItems, stagePositions } from './curriculum';
+import {
+  fretboardProgress,
+  level1Stages,
+  type Stage,
+  stageItems,
+  stagePositions,
+  stagesMastered,
+} from './curriculum';
 import { pickItem } from './learning';
 import type { Ports } from './ports';
 import type { Attempt, Direction, Item, Prompt } from './practice';
@@ -30,7 +37,10 @@ export type FindFeedback = {
 export type Feedback = NameFeedback | FindFeedback;
 
 export type EngineState = {
-  /** The Stage Prompts come from: the first one on the Track not yet mastered. */
+  /**
+   * The Stage Prompts come from: the first one on the Track not yet mastered.
+   * It moves on with the next Prompt, so feedback is always shown on the Stage it was asked in.
+   */
   readonly stage: Stage;
   /** The Stage the last Attempt just mastered, until the next Prompt. */
   readonly masteredStage: Stage | null;
@@ -54,7 +64,9 @@ export const FIND_TIMEOUT_MS = 8000;
 export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineOptions) {
   const { clock, store } = ports;
   const progress = fretboardProgress(profile, store.attempts());
-  let stageMastered = progress.mastered;
+  // Stage news fires only past the furthest Stage mastered so far, never on regaining one.
+  let furthestMastered = stagesMastered(profile, progress);
+  let nextStage = progress.stage;
   let state: EngineState = {
     stage: progress.stage,
     masteredStage: null,
@@ -82,15 +94,19 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
     return pickItem(candidates, store.attempts(), clock.now());
   };
 
-  /** Records an Attempt; when it masters the current Stage, says so and moves on to the next. */
+  /**
+   * Records an Attempt; when it masters a Stage for the first time, says so.
+   * The next Prompt comes from wherever the Track now stands.
+   */
   const record = (attempt: Attempt) => {
     store.recordAttempt(attempt);
-    const { stage, mastered } = fretboardProgress(profile, store.attempts());
-    const movedOn = stage.stage !== state.stage.stage;
-    if (movedOn || (mastered && !stageMastered)) {
-      state = { ...state, stage, masteredStage: state.stage };
+    const now = fretboardProgress(profile, store.attempts());
+    const mastered = stagesMastered(profile, now);
+    if (mastered > furthestMastered) {
+      state = { ...state, masteredStage: level1Stages(profile)[mastered - 1] };
+      furthestMastered = mastered;
     }
-    stageMastered = mastered;
+    nextStage = now.stage;
   };
 
   const scheduleNextPrompt = (correct: boolean) => {
@@ -99,6 +115,7 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
   };
 
   const showNextPrompt = () => {
+    state = { ...state, stage: nextStage };
     const item = pickNextItem();
     // Name-this-fret is always answered on screen; Find is played unless Silent Mode is on.
     const inputMethod = drill === 'name' || store.settings().silentMode ? 'tap' : 'play';

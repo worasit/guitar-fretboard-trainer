@@ -9,11 +9,15 @@ export type Stage = {
   readonly frets: { readonly from: number; readonly to: number };
 };
 
-/** Level 1 Notes: Stage 1 is frets 0–12, Stage 2 the upper neck to the profile's last fret. */
-export const level1Stages = (profile: GuitarProfile): readonly Stage[] => [
-  { level: 1, stage: 1, frets: { from: 0, to: 12 } },
-  { level: 1, stage: 2, frets: { from: 13, to: profile.fretCount } },
-];
+/**
+ * Level 1 Notes: Stage 1 is frets 0–12, Stage 2 the upper neck to the profile's
+ * last fret. A neck that ends at fret 12 or before has only Stage 1.
+ */
+export const level1Stages = (profile: GuitarProfile): readonly Stage[] => {
+  const lowerNeck: Stage = { level: 1, stage: 1, frets: { from: 0, to: Math.min(12, profile.fretCount) } };
+  if (profile.fretCount <= 12) return [lowerNeck];
+  return [lowerNeck, { level: 1, stage: 2, frets: { from: 13, to: profile.fretCount } }];
+};
 
 export const level1Item = (direction: Direction, position: Position): Item => ({
   id: `fretboard/L1/${direction}/s${position.string}f${position.fret}`,
@@ -51,3 +55,7 @@ export function fretboardProgress(
   }
   throw new Error('Level 1 has no Stages');
 }
+
+/** How many Stages, counted from the first, the guitarist has mastered. */
+export const stagesMastered = (profile: GuitarProfile, { stage, mastered }: TrackProgress) =>
+  level1Stages(profile).findIndex((s) => s.stage === stage.stage) + (mastered ? 1 : 0);

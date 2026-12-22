@@ -1,4 +1,5 @@
-import { STRAT } from '../instrument/guitarProfile';
+import { type GuitarProfile, STRAT } from '../instrument/guitarProfile';
+import { fretboardProgress, level1Stages } from './curriculum';
 import { fakePorts } from './fakes';
 import { createPracticeEngine, FEEDBACK_MS, type PracticeEngine } from './practiceEngine';
 import type { Attempt, Direction } from './practice';
@@ -109,5 +110,89 @@ describe('Practice Engine — Stages', () => {
     clock.advance(FEEDBACK_MS.mastered);
     expect(engine.getState().masteredStage).toBeNull();
     expect(engine.getState().stage).toEqual(stage2);
+  });
+});
+
+/** One high-E string, 14 frets: Stage 2 is frets 13 (F) and 14 (F♯), so it needs all 4 of its Items. */
+const UKE: GuitarProfile = { ...STRAT, name: 'One string', tuning: ['E4'], fretCount: 14 };
+const ukeIds = (direction: Direction, from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, f) => `fretboard/L1/${direction}/s1f${from + f}`);
+const ukeNote = (fret: number) => (fret === 13 ? 'F' : fret === 14 ? 'F♯' : noteOnChart({ string: 1, fret }));
+const ukeStage1 = spaced([...ukeIds('name', 0, 12), ...ukeIds('find', 0, 12)]);
+const ukeStage2 = spaced([...ukeIds('name', 13, 14), ...ukeIds('find', 13, 14)]);
+
+const setupOn = (profile: GuitarProfile, attempts: Attempt[]) => {
+  const ports = fakePorts();
+  attempts.forEach((a) => ports.store.recordAttempt(a));
+  ports.clock.advance(2 * DAY);
+  const engine = createPracticeEngine({ profile, ports });
+  return { engine, ...ports };
+};
+
+describe('Practice Engine — Stage news', () => {
+  it('keeps the mastered Stage on screen until the next Prompt, so the feedback still matches it', () => {
+    const names = itemIds('name');
+    const last = names.pop()!;
+    const { engine } = setup([...spaced([...itemIds('find'), ...names.slice(0, 62)]), correct(last, 0)]);
+    engine.start();
+    const prompt = currentPrompt(engine);
+
+    engine.answerTap(noteOnChart(prompt.item.position));
+
+    expect(engine.getState().masteredStage?.stage).toBe(1);
+    expect(engine.getState().stage.stage).toBe(1);
+  });
+
+  it('does not say so again when the last Stage slips below Mastery and comes back', () => {
+    const { engine, clock, store } = setupOn(UKE, [...ukeStage1, ...ukeStage2]);
+    expect(fretboardProgress(UKE, store.attempts())).toMatchObject({ mastered: true });
+    engine.start();
+
+    // Miss one, answer the other, then get the missed one right: Mastery is back.
+    const missed = currentPrompt(engine).item.position.fret;
+    engine.answerTap(ukeNote(missed) === 'F' ? 'G' : 'F');
+    expect(fretboardProgress(UKE, store.attempts()).mastered).toBe(false);
+    clock.advance(FEEDBACK_MS.wrong);
+    engine.answerTap(ukeNote(currentPrompt(engine).item.position.fret));
+    clock.advance(FEEDBACK_MS.correct);
+    expect(currentPrompt(engine).item.position.fret).toBe(missed);
+    engine.answerTap(ukeNote(missed));
+
+    expect(fretboardProgress(UKE, store.attempts()).mastered).toBe(true);
+    expect(engine.getState().masteredStage).toBeNull();
+  });
+
+  it('says nothing when an earlier Stage slips below Mastery, and goes back to it', () => {
+    const { engine, clock, store } = setupOn(UKE, ukeStage1);
+    engine.start();
+    expect(engine.getState().stage.stage).toBe(2);
+
+    // History changes under the engine: three Stage 1 Items now end on a miss.
+    ukeIds('name', 0, 2).forEach((itemId) =>
+      store.recordAttempt({ itemId, at: clock.now(), correct: false, responseMs: 1_000, inputMethod: 'tap' }),
+    );
+    engine.answerTap(ukeNote(currentPrompt(engine).item.position.fret));
+
+    expect(engine.getState().masteredStage).toBeNull();
+    clock.advance(FEEDBACK_MS.correct);
+    expect(engine.getState().stage.stage).toBe(1);
+  });
+});
+
+describe('Level 1 Stages on a short neck', () => {
+  it('has only Stage 1 when the neck ends at fret 12 or before', () => {
+    expect(level1Stages({ ...STRAT, fretCount: 12 })).toEqual([{ level: 1, stage: 1, frets: { from: 0, to: 12 } }]);
+    expect(level1Stages({ ...STRAT, fretCount: 10 })).toEqual([{ level: 1, stage: 1, frets: { from: 0, to: 10 } }]);
+  });
+
+  it('keeps prompting Stage 1 once it is mastered, instead of an empty Stage 2', () => {
+    const short = { ...UKE, fretCount: 12 };
+    const { engine, clock } = setupOn(short, ukeStage1);
+    engine.start();
+
+    expect(engine.getState().stage).toEqual({ level: 1, stage: 1, frets: { from: 0, to: 12 } });
+    engine.answerTap(ukeNote(currentPrompt(engine).item.position.fret));
+    clock.advance(FEEDBACK_MS.correct);
+    expect(currentPrompt(engine).item.position.fret).toBeLessThanOrEqual(12);
   });
 });

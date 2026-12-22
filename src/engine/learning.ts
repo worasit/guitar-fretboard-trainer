@@ -95,7 +95,8 @@ export function stageMastery(items: readonly Item[], attempts: readonly Attempt[
     const [direction, inputMethod] = group.split('/') as [Direction, InputMethod];
     return median(ms) < MASTERY_MS[direction][inputMethod];
   });
-  const mastered = counted >= MASTERY_SHARE * items.length && fastEnough;
+  // An empty Stage is never mastered: `every` and 0 ≥ 0 would both say yes.
+  const mastered = items.length > 0 && counted >= MASTERY_SHARE * items.length && fastEnough;
   return { mastered, counted, total: items.length };
 }
 
