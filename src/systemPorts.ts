@@ -1,5 +1,6 @@
-import { InMemoryStore } from './engine/inMemoryStore';
 import type { Clock, PitchSource, Player, Ports } from './engine/ports';
+import { openExpoSqlDatabase } from './storage/expoSqlDatabase';
+import { SqliteStore } from './storage/sqliteStore';
 
 const systemClock: Clock = {
   now: () => Date.now(),
@@ -18,6 +19,6 @@ const noPitchSource: PitchSource = { subscribe: () => () => {} };
 export const systemPorts = (): Ports => ({
   pitchSource: noPitchSource,
   player: silentPlayer,
-  store: new InMemoryStore(),
+  store: new SqliteStore(openExpoSqlDatabase('fretboard.db')),
   clock: systemClock,
 });
