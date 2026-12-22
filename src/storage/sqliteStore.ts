@@ -1,6 +1,5 @@
-import type { Store } from '../engine/ports';
+import { DEFAULT_SETTINGS, type Settings, type Store } from '../engine/ports';
 import type { Attempt, InputMethod } from '../engine/practice';
-import { type Settings, settingsFrom } from '../engine/settings';
 import { migrate } from './migrations';
 import type { SqlDatabase } from './sqlDatabase';
 
@@ -15,7 +14,12 @@ type AttemptRow = {
   input_method: InputMethod;
 };
 
-/** A Store that keeps Attempts and settings in SQLite, so they survive an app restart. */
+/** Which stored values each setting accepts; anything else reads back as the default. */
+const ACCEPTS: { [K in keyof Settings]: (value: unknown) => boolean } = {
+  silentMode: (value) => typeof value === 'boolean',
+};
+
+/** A Store that keeps Attempts and Settings in SQLite, so they survive an app restart. */
 export class SqliteStore implements Store {
   constructor(private readonly db: SqlDatabase) {
     migrate(db);
@@ -42,14 +46,18 @@ export class SqliteStore implements Store {
       );
   }
 
+  /** Stored values over the defaults; a value from an older or newer app falls back to its default. */
   settings() {
-    const rows = this.db.all<SettingRow>('SELECT key, value FROM settings');
-    return settingsFrom(Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.value)])));
+    const settings: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+    for (const row of this.db.all<SettingRow>('SELECT key, value FROM settings')) {
+      const value: unknown = JSON.parse(row.value);
+      if (row.key in ACCEPTS && ACCEPTS[row.key as keyof Settings](value)) settings[row.key] = value;
+    }
+    return settings as Settings;
   }
 
-  updateSettings(changes: Partial<Settings>) {
-    for (const [key, value] of Object.entries(changes)) {
-      if (value === undefined) continue;
+  saveSettings(settings: Settings) {
+    for (const [key, value] of Object.entries(settings)) {
       this.db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [
         key,
         JSON.stringify(value),

@@ -1,7 +1,6 @@
 import { InMemoryStore } from '../engine/inMemoryStore';
 import type { Store } from '../engine/ports';
 import type { Attempt } from '../engine/practice';
-import type { Settings } from '../engine/settings';
 import { openNodeSqlDatabase } from './nodeSqlDatabase';
 import { SqliteStore } from './sqliteStore';
 
@@ -28,43 +27,17 @@ describe.each(adapters)('%s honours the Store contract', (_name, createStore) =>
     expect(store.attempts()).toEqual([tapAttempt]);
   });
 
-  it('starts with the default settings: Silent Mode off, high E on top, the Strat', () => {
+  it('starts with Silent Mode off', () => {
     const store = createStore();
 
-    expect(store.settings()).toEqual({
-      silentMode: false,
-      stringOrder: 'highOnTop',
-      guitarProfile: 'strat22',
-    });
+    expect(store.settings()).toEqual({ silentMode: false });
   });
 
-  it('changes only the settings it is given', () => {
+  it('reads back the settings it saved', () => {
     const store = createStore();
 
-    store.updateSettings({ silentMode: true });
-    store.updateSettings({ guitarProfile: 'boden24' });
+    store.saveSettings({ silentMode: true });
 
-    expect(store.settings()).toEqual({
-      silentMode: true,
-      stringOrder: 'highOnTop',
-      guitarProfile: 'boden24',
-    });
-  });
-
-  it('reads back a setting value it no longer recognises as that setting’s default', () => {
-    const store = createStore();
-
-    store.updateSettings({ guitarProfile: 'removedProfile' as Settings['guitarProfile'] });
-
-    expect(store.settings().guitarProfile).toBe('strat22');
-  });
-
-  it('leaves a setting unchanged when its change is undefined', () => {
-    const store = createStore();
-    store.updateSettings({ silentMode: true });
-
-    store.updateSettings({ silentMode: undefined });
-
-    expect(store.settings().silentMode).toBe(true);
+    expect(store.settings()).toEqual({ silentMode: true });
   });
 });

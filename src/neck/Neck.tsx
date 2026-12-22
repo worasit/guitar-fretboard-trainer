@@ -1,10 +1,12 @@
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { StringOrder } from '../engine/settings';
 import { type GuitarProfile, type Position, samePosition } from '../instrument/guitarProfile';
 
 export type FretRange = { from: number; to: number };
+
+/** Which string is drawn on top: high E (tab style) or low E (player's view). */
+export type StringOrder = 'highOnTop' | 'lowOnTop';
 
 type NeckProps = {
   profile: GuitarProfile;
@@ -14,6 +16,8 @@ type NeckProps = {
   /** Positions to mark. The neck only displays them; it never decides them. */
   positions?: readonly Position[];
   onTapPosition?: (position: Position) => void;
+  /** When set, only this string takes taps (Find-on-string names one string per Prompt). */
+  tappableString?: number;
   /** `compact` draws short cells for an overview strip. */
   size?: 'regular' | 'compact';
 };
@@ -27,6 +31,7 @@ export function Neck({
   stringOrder = 'highOnTop',
   positions = [],
   onTapPosition,
+  tappableString,
   size = 'regular',
 }: NeckProps) {
   const compact = size === 'compact';
@@ -34,6 +39,8 @@ export function Neck({
   const strings = stringOrder === 'highOnTop' ? highToLow : highToLow.reverse();
   const isMarked = (position: Position) => positions.some((p) => samePosition(p, position));
   const frets = range(fretRange.from, fretRange.to);
+  const isTappable = (string: number) =>
+    !!onTapPosition && (tappableString === undefined || string === tappableString);
 
   const inlayAt = (fret: number) => profile.inlays.find((inlay) => inlay.fret === fret);
 
@@ -47,9 +54,14 @@ export function Neck({
               <Fragment key={fret}>
                 <Pressable
                   accessibilityLabel={`String ${string}, fret ${fret}${marked ? ', marked' : ''}`}
-                  disabled={!onTapPosition}
+                  disabled={!isTappable(string)}
                   onPress={() => onTapPosition?.({ string, fret })}
-                  style={[styles.cell, compact && styles.compactCell, fret === 0 && styles.nutEdge]}
+                  style={[
+                    styles.cell,
+                    compact && styles.compactCell,
+                    string === tappableString && styles.tappableCell,
+                    fret === 0 && styles.nutEdge,
+                  ]}
                 >
                   <View style={[styles.string, { height: stringGauge(string) }]} />
                   {marked && <View style={[styles.marker, compact && styles.compactMarker]} />}
@@ -105,6 +117,8 @@ const styles = StyleSheet.create({
     borderRightColor: '#b8b8b8',
   },
   compactCell: { height: 12, borderRightWidth: 1 },
+  // The one string a Find Prompt names gets a full 44 pt tap target.
+  tappableCell: { height: 44 },
   nutEdge: { borderRightColor: '#3a3a3a' },
   nut: { width: NUT_EXTRA_WIDTH, backgroundColor: '#3a3a3a' },
   nutSpacer: { width: NUT_EXTRA_WIDTH },

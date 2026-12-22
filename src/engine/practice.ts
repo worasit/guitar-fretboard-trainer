@@ -16,6 +16,8 @@ export type InputMethod = 'tap' | 'play';
 /** One concrete question for one Item. */
 export type Prompt = {
   readonly item: Item;
+  /** How this Prompt is answered: Tap whenever Silent Mode is on. */
+  readonly inputMethod: InputMethod;
   /** Clock time the Prompt was shown; response time is measured from here. */
   readonly shownAt: number;
 };

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { type GuitarProfile, STRAT } from '../instrument/guitarProfile';
 import { Neck } from './Neck';
@@ -124,5 +125,25 @@ describe('Neck', () => {
     await render(<Neck profile={STRAT} size="compact" />);
 
     expect(screen.getByLabelText('String 1, fret 7')).toBeDisabled();
+  });
+
+  it('lets only the named string be tapped (Find-on-string)', async () => {
+    const onTapPosition = jest.fn();
+    await render(<Neck profile={STRAT} onTapPosition={onTapPosition} tappableString={3} />);
+
+    expect(screen.getByLabelText('String 3, fret 7')).toBeEnabled();
+    expect(screen.getByLabelText('String 2, fret 7')).toBeDisabled();
+    expect(screen.getByLabelText('String 4, fret 7')).toBeDisabled();
+
+    await fireEvent.press(screen.getByLabelText('String 4, fret 7'));
+    await fireEvent.press(screen.getByLabelText('String 3, fret 7'));
+    expect(onTapPosition.mock.calls).toEqual([[{ string: 3, fret: 7 }]]);
+  });
+
+  it('gives the tappable string a row at least 44 pt tall', async () => {
+    await render(<Neck profile={STRAT} onTapPosition={jest.fn()} tappableString={3} />);
+
+    const { height } = StyleSheet.flatten(screen.getByLabelText('String 3, fret 7').props.style);
+    expect(height).toBeGreaterThanOrEqual(44);
   });
 });

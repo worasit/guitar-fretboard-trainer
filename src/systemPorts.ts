@@ -11,7 +11,7 @@ const systemClock: Clock = {
 };
 
 // Until the native pitch module and sample player land, the app neither
-// listens nor plays: Name-this-fret by Tap needs neither.
+// listens nor plays: the Tap drills need neither.
 const silentPlayer: Player = { play: async () => {} };
 const noPitchSource: PitchSource = { subscribe: () => () => {} };
 

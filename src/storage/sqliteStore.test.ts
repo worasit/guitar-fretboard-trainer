@@ -42,12 +42,12 @@ describe('SqliteStore', () => {
   it('keeps Attempts and settings across an app restart', () => {
     const before = launchApp();
     before.recordAttempt(playAttempt);
-    before.updateSettings({ stringOrder: 'lowOnTop' });
+    before.saveSettings({ silentMode: true });
 
     const after = launchApp();
 
     expect(after.attempts()).toEqual([playAttempt]);
-    expect(after.settings().stringOrder).toBe('lowOnTop');
+    expect(after.settings().silentMode).toBe(true);
   });
 
   it('upgrades a version-1 database without losing its Attempts', () => {
@@ -67,9 +67,19 @@ describe('SqliteStore', () => {
     `);
 
     const upgraded = launchApp();
-    upgraded.updateSettings({ silentMode: true });
+    upgraded.saveSettings({ silentMode: true });
 
     expect(upgraded.attempts()).toEqual([playAttempt]);
     expect(launchApp().settings().silentMode).toBe(true);
+  });
+
+  it('reads a stored setting value it does not recognise as that setting’s default', () => {
+    launchApp();
+    openNodeSqlDatabase(path).run('INSERT INTO settings (key, value) VALUES (?, ?)', [
+      'silentMode',
+      '"sometimes"',
+    ]);
+
+    expect(launchApp().settings()).toEqual({ silentMode: false });
   });
 });
