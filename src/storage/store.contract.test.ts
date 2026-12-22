@@ -67,4 +67,17 @@ describe.each(adapters)('%s honours the Store contract', (_name, createStore) =>
 
     expect(store.cleared()).toEqual([{ track: 'fretboard', level: 1, stage: 1, at: 1_766_300_000_000 }]);
   });
+
+  it('keeps Clears from both Tracks, each with its Level as it was given', () => {
+    const store = createStore();
+
+    store.clearStage({ track: 'fretboard', level: 1, stage: 1, at: 1_766_300_000_000 });
+    store.clearStage({ track: 'ear', level: '7A', stage: 1, at: 1_766_400_000_000 });
+    store.clearStage({ track: 'ear', level: '7A', stage: 1, at: 1_766_500_000_000 });
+
+    expect(store.cleared()).toEqual([
+      { track: 'fretboard', level: 1, stage: 1, at: 1_766_300_000_000 },
+      { track: 'ear', level: '7A', stage: 1, at: 1_766_400_000_000 },
+    ]);
+  });
 });

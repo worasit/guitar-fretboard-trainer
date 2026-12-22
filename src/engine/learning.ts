@@ -1,4 +1,5 @@
-import type { Attempt, Direction, InputMethod, Item } from './practice';
+import type { EarItem } from './ear';
+import type { Attempt, Drill, InputMethod, Item } from './practice';
 
 /** Attempts in time order; the Store already keeps them so, which skips the copy and sort. */
 const byTime = (attempts: readonly Attempt[]) =>
@@ -48,10 +49,14 @@ const calendarDay = (at: number) => {
  * Mastery needs the median response time under this, per Drill × Input Method
  * (playing a note takes longer than tapping one; all 2 s until tuned).
  */
-const MASTERY_MS: Record<Direction, Record<InputMethod, number>> = {
+const MASTERY_MS: Record<Drill, Record<InputMethod, number>> = {
   name: { tap: 2000, play: 2000 },
   find: { tap: 2000, play: 2000 },
+  degree: { tap: 2000, play: 2000 },
 };
+
+/** The Drill that asks an Item: its Direction on the Fretboard Track, Degree on the Ear Track. */
+const drillOf = (item: Item | EarItem): Drill => ('direction' in item ? item.direction : 'degree');
 
 /**
  * The latest Attempt of an Item that counts toward Mastery, or `null`. It counts
@@ -84,7 +89,7 @@ export type StageMastery = {
  * at least 90% of its Items count, and for each Drill × Input Method among
  * their latest Attempts, the median response time is under its threshold.
  */
-export function stageMastery(items: readonly Item[], attempts: readonly Attempt[]): StageMastery {
+export function stageMastery(items: readonly (Item | EarItem)[], attempts: readonly Attempt[]): StageMastery {
   const attemptsOf = byItem(attempts);
   const responses = new Map<string, number[]>();
   let counted = 0;
@@ -92,14 +97,14 @@ export function stageMastery(items: readonly Item[], attempts: readonly Attempt[
     const latest = countingAttempt(attemptsOf(item.id));
     if (!latest) continue;
     counted++;
-    const group = `${item.direction}/${latest.inputMethod}`;
+    const group = `${drillOf(item)}/${latest.inputMethod}`;
     const ms = responses.get(group);
     if (ms) ms.push(latest.responseMs);
     else responses.set(group, [latest.responseMs]);
   }
   const fastEnough = [...responses].every(([group, ms]) => {
-    const [direction, inputMethod] = group.split('/') as [Direction, InputMethod];
-    return median(ms) < MASTERY_MS[direction][inputMethod];
+    const [drill, inputMethod] = group.split('/') as [Drill, InputMethod];
+    return median(ms) < MASTERY_MS[drill][inputMethod];
   });
   // An empty Stage is never mastered: `every` and 0 ≥ 0 would both say yes.
   const mastered = items.length > 0 && counted >= MASTERY_SHARE * items.length && fastEnough;

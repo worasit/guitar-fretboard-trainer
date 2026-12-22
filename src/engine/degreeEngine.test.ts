@@ -1,6 +1,7 @@
 import { TARGET_RANGE } from './ear';
 import { fakePorts } from './fakes';
 import { createDegreeEngine, type DegreeEngine } from './degreeEngine';
+import type { Attempt } from './practice';
 import { FEEDBACK_MS } from './practiceEngine';
 import { cadence, degreeSemitones, majorKeyName, pitchClassOf } from './theory';
 
@@ -233,5 +234,72 @@ describe('Degree Engine — 7A Degrees by Tap', () => {
     }
 
     expect([...asked].sort()).toEqual(['ear/L7A/major/d1', 'ear/L7A/major/d3', 'ear/L7A/major/d5']);
+  });
+});
+
+describe('Degree Engine — Clearing 7A Stage 1', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const ITEMS = ['ear/L7A/major/d1', 'ear/L7A/major/d3', 'ear/L7A/major/d5'];
+
+  const attempt = (itemId: string, at: number, responseMs = 1_000): Attempt => ({
+    itemId,
+    at,
+    correct: true,
+    responseMs,
+    inputMethod: 'tap',
+  });
+
+  /** An engine on day 2 of a Store holding these Attempts. */
+  const onDay2 = (attempts: Attempt[]) => {
+    const ports = fakePorts();
+    attempts.forEach((a) => ports.store.recordAttempt(a));
+    ports.clock.advance(2 * DAY);
+    return { engine: createDegreeEngine({ ports }), ports };
+  };
+
+  /** Answers Prompts, right or wrong, until every Degree has been asked. */
+  const answerEveryDegree = async (
+    { engine, ports: { clock } }: ReturnType<typeof onDay2>,
+    correct: boolean,
+  ) => {
+    const asked = new Set<string>();
+    while (asked.size < ITEMS.length) {
+      await settle();
+      const { item } = currentPrompt(engine);
+      asked.add(item.id);
+      engine.answerDegree(correct ? item.degree : WRONG[item.degree]);
+      await settle(); // a wrong answer replays the Prompt first
+      clock.advance(FEEDBACK_MS[correct ? 'correct' : 'wrong']);
+    }
+  };
+
+  it('stores a Clear once, when an answer brings the Stage to Mastery, and keeps it through later misses', async () => {
+    // Every Degree was first answered on day 0, so one more correct answer each passes the spaced gate.
+    const practice = onDay2(ITEMS.map((id) => attempt(id, 0)));
+    const { engine, ports } = practice;
+    expect(ports.store.cleared()).toEqual([]);
+
+    engine.start();
+    await answerEveryDegree(practice, true);
+
+    const clears = [...ports.store.cleared()];
+    expect(clears).toEqual([{ track: 'ear', level: '7A', stage: 1, at: expect.any(Number) }]);
+    expect(clears[0].at).toBeGreaterThanOrEqual(2 * DAY);
+
+    await answerEveryDegree(practice, false); // Mastery is lost…
+    await answerEveryDegree(practice, true); // …and reached again
+    expect(ports.store.cleared()).toEqual(clears);
+  });
+
+  it('Clears a Stage that already has Mastery when it starts, dated then: the seed for older Stores', () => {
+    const { ports } = onDay2(ITEMS.flatMap((id) => [attempt(id, 0), attempt(id, DAY)]));
+
+    expect(ports.store.cleared()).toEqual([{ track: 'ear', level: '7A', stage: 1, at: 2 * DAY }]);
+  });
+
+  it('does not Clear the Stage while the median answer takes 2 s or more', () => {
+    const { ports } = onDay2(ITEMS.flatMap((id) => [attempt(id, 0), attempt(id, DAY, 2_000)]));
+
+    expect(ports.store.cleared()).toEqual([]);
   });
 });
