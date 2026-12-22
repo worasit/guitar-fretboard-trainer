@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { InMemoryStore } from '../engine/inMemoryStore';
 import type { Attempt } from '../engine/practice';
@@ -49,5 +49,15 @@ describe('HomeScreen', () => {
 
     expect(screen.getByText('Level 1 Notes · Stage 2 (frets 13–22)')).toBeOnTheScreen();
     expect(screen.getByText('Mastered')).toBeOnTheScreen();
+  });
+
+  it('starts the Degrees Drill from the Ear Track', async () => {
+    const onPickDrill = jest.fn();
+    await render(<HomeScreen profile={STRAT} store={new InMemoryStore()} onPickDrill={onPickDrill} />);
+
+    expect(screen.getByText('Level 7A Degrees · Stage 1 (1, 3, 5 in major)')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Degrees' }));
+
+    expect(onPickDrill).toHaveBeenCalledWith('degree');
   });
 });

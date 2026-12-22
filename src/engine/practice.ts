@@ -12,6 +12,9 @@ export type Item = {
   readonly direction: Direction;
 };
 
+/** A kind of exercise: Name-this-fret, Find-on-string, or Degree. */
+export type Drill = Direction | 'degree';
+
 export type InputMethod = 'tap' | 'play';
 
 /** One concrete question for one Item. */
