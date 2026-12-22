@@ -52,5 +52,5 @@ N and O draw their woods in the page (`woods()` in `index.html`). In the app the
 **2026-12-22:** keep all 15 themes and let the guitarist switch between them in the app.
 
 - Default: N (Boutique acoustic).
-- A theme changes the look only, plus one optional picture slot on Home and on 7A. Layouts are shared.
+- A theme is a look and a layout: each has its own Home and 7A, as here. Behaviour is shared. Name-this-fret keeps one layout.
 - N, B and L are built first; the other 12 follow in batches.
