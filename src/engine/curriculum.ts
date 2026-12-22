@@ -1,0 +1,53 @@
+import type { GuitarProfile, Position } from '../instrument/guitarProfile';
+import { stageMastery, type StageMastery } from './learning';
+import type { Attempt, Direction, Item } from './practice';
+
+/** One Stage of a Fretboard Level: its own fret range and its own Mastery gate. */
+export type Stage = {
+  readonly level: number;
+  readonly stage: number;
+  readonly frets: { readonly from: number; readonly to: number };
+};
+
+/** Level 1 Notes: Stage 1 is frets 0–12, Stage 2 the upper neck to the profile's last fret. */
+export const level1Stages = (profile: GuitarProfile): readonly Stage[] => [
+  { level: 1, stage: 1, frets: { from: 0, to: 12 } },
+  { level: 1, stage: 2, frets: { from: 13, to: profile.fretCount } },
+];
+
+export const level1Item = (direction: Direction, position: Position): Item => ({
+  id: `fretboard/L1/${direction}/s${position.string}f${position.fret}`,
+  position,
+  direction,
+});
+
+/** Every Position in a Stage's fret range, on every string. */
+export const stagePositions = (profile: GuitarProfile, { frets }: Stage): Position[] =>
+  profile.tuning.flatMap((_, i) =>
+    Array.from({ length: frets.to - frets.from + 1 }, (_, f) => ({
+      string: i + 1,
+      fret: frets.from + f,
+    })),
+  );
+
+/** A Level 1 Stage's Items: each of its Positions, both Name and Find. */
+export const stageItems = (profile: GuitarProfile, stage: Stage): Item[] =>
+  stagePositions(profile, stage).flatMap((p) => [level1Item('name', p), level1Item('find', p)]);
+
+export type TrackProgress = { readonly stage: Stage } & StageMastery;
+
+/**
+ * Where the guitarist is on the Fretboard Track: the first Stage not yet
+ * mastered (or the last Stage, once all are), with its Mastery.
+ */
+export function fretboardProgress(
+  profile: GuitarProfile,
+  attempts: readonly Attempt[],
+): TrackProgress {
+  const stages = level1Stages(profile);
+  for (const stage of stages) {
+    const mastery = stageMastery(stageItems(profile, stage), attempts);
+    if (!mastery.mastered || stage === stages.at(-1)) return { stage, ...mastery };
+  }
+  throw new Error('Level 1 has no Stages');
+}
