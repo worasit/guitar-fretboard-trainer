@@ -21,6 +21,7 @@ export const MIGRATIONS: readonly string[] = [
     value TEXT NOT NULL
   )`,
   // 3: Cleared Stages, one row each, never deleted (ADR 0003). Seeded by the engine, not here.
+  // `level` also holds Ear Levels: INTEGER is only an affinity, so '7A' stays text and 1 a number.
   `CREATE TABLE stage_clears (
     track TEXT NOT NULL,
     level INTEGER NOT NULL,

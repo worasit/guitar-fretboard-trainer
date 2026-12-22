@@ -1,5 +1,5 @@
 import { cadenceTonicMidi, DEGREES_STAGE_1, type EarItem, type EarStage, earStageItems, targetMidi } from './ear';
-import { drawItem } from './learning';
+import { drawItem, stageMastery } from './learning';
 import type { Ports } from './ports';
 import { FEEDBACK_MS } from './practiceEngine';
 import { type Degree, cadence, majorKeyName, PITCH_CLASSES, pitchClassOf } from './theory';
@@ -47,6 +47,15 @@ export function createDegreeEngine({ ports, random = Math.random }: DegreeEngine
   const items = earStageItems(stage);
   // The history is read once; the engine appends each Attempt it records.
   const attempts = [...store.attempts()];
+  // The Clear is written as soon as it is earned; on start this also seeds a Store
+  // that predates Ear Clears from the Mastery it already holds (ADR 0003).
+  let cleared = store.cleared().some((c) => c.track === 'ear' && c.level === stage.level && c.stage === stage.stage);
+  const clearIfEarned = () => {
+    if (cleared || !stageMastery(items, attempts).mastered) return;
+    store.clearStage({ track: 'ear', level: stage.level, stage: stage.stage, at: clock.now() });
+    cleared = true;
+  };
+  clearIfEarned();
   let state: DegreeEngineState = { prompt: null, playing: false, playbackFailed: false, feedback: null };
   const listeners = new Set<() => void>();
   let cancelPending: (() => void) | undefined;
@@ -110,6 +119,7 @@ export function createDegreeEngine({ ports, random = Math.random }: DegreeEngine
     const attempt = { itemId: prompt.item.id, at: clock.now(), correct, responseMs, inputMethod: 'tap' } as const;
     store.recordAttempt(attempt);
     attempts.push(attempt);
+    clearIfEarned();
     const key = majorKeyName(pitchClassOf(prompt.tonicMidi));
     setState({ ...state, feedback: { correct, answer, expected, key, responseMs } });
     // A wrong answer hears the Prompt again, now knowing what it was, before moving on.

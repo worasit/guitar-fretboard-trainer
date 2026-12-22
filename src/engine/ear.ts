@@ -1,5 +1,8 @@
 import { cadence, type Degree, degreeSemitones, type KeyQuality, type PitchClass } from './theory';
 
+/** The Ear Track's Levels: Degrees, Melodies and Progressions. */
+export type EarLevel = '7A' | '7B' | '7C';
+
 /** An Ear Track Item: one Degree × Key Quality (e.g. "♭3 in major"). */
 export type EarItem = {
   /** Stable id encoding Track, Level and content, e.g. `ear/L7A/major/d3`. */

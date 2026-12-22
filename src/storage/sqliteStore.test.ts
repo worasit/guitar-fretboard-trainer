@@ -73,6 +73,37 @@ describe('SqliteStore', () => {
     expect(launchApp().settings().silentMode).toBe(true);
   });
 
+  it('keeps the Fretboard Clears of a version-3 database, and adds Ear Clears beside them', () => {
+    // Schema version 3, frozen as written, from when only Fretboard Stages were Cleared.
+    openNodeSqlDatabase(path).exec(`
+      CREATE TABLE attempts (
+        id INTEGER PRIMARY KEY,
+        item_id TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        correct INTEGER NOT NULL,
+        response_ms INTEGER NOT NULL,
+        input_method TEXT NOT NULL
+      );
+      CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE stage_clears (
+        track TEXT NOT NULL,
+        level INTEGER NOT NULL,
+        stage INTEGER NOT NULL,
+        at INTEGER NOT NULL,
+        PRIMARY KEY (track, level, stage)
+      );
+      INSERT INTO stage_clears (track, level, stage, at) VALUES ('fretboard', 1, 1, 1766300000000);
+      PRAGMA user_version = 3;
+    `);
+
+    launchApp().clearStage({ track: 'ear', level: '7A', stage: 1, at: 1_766_400_000_000 });
+
+    expect(launchApp().cleared()).toEqual([
+      { track: 'fretboard', level: 1, stage: 1, at: 1_766_300_000_000 },
+      { track: 'ear', level: '7A', stage: 1, at: 1_766_400_000_000 },
+    ]);
+  });
+
   it('reads a stored setting value it does not recognise as that setting’s default', () => {
     launchApp();
     openNodeSqlDatabase(path).run('INSERT INTO settings (key, value) VALUES (?, ?)', [

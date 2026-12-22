@@ -1,3 +1,4 @@
+import type { EarLevel } from './ear';
 import type { Attempt } from './practice';
 
 /**
@@ -40,13 +41,11 @@ export type Settings = {
 
 export const DEFAULT_SETTINGS: Settings = { silentMode: false };
 
-/** One of the two parallel learning paths. */
-export type Track = 'fretboard' | 'ear';
-
 /** A Stage the guitarist has Cleared, and when; never taken back (ADR 0003). */
-export type StageClear = {
-  readonly track: Track;
-  readonly level: number;
+export type StageClear = (
+  | { readonly track: 'fretboard'; readonly level: number }
+  | { readonly track: 'ear'; readonly level: EarLevel }
+) & {
   readonly stage: number;
   readonly at: number;
 };
