@@ -11,7 +11,7 @@ type Props = { profile: GuitarProfile; store: Store; onPickDrill: (drill: Direct
 /** Progress on each Track, the Silent Mode setting, and the Drills to start. */
 export function HomeScreen({ profile, store, onPickDrill }: Props) {
   const [silentMode, setSilentMode] = useState(() => store.settings().silentMode);
-  const progress = useMemo(() => fretboardProgress(profile, store.attempts()), [profile, store]);
+  const progress = useMemo(() => fretboardProgress(profile, store.attempts(), store.cleared()), [profile, store]);
   const { level, stage, frets } = progress.stage;
 
   const toggleSilentMode = (on: boolean) => {

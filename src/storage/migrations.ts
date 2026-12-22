@@ -20,6 +20,14 @@ export const MIGRATIONS: readonly string[] = [
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   )`,
+  // 3: Cleared Stages, one row each, never deleted (ADR 0003). Seeded by the engine, not here.
+  `CREATE TABLE stage_clears (
+    track TEXT NOT NULL,
+    level INTEGER NOT NULL,
+    stage INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (track, level, stage)
+  )`,
 ];
 
 /**

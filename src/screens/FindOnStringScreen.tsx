@@ -7,13 +7,13 @@ import type { PracticeEngine } from '../engine/practiceEngine';
 import { pitchClassOf, spellingsOf } from '../engine/theory';
 import type { GuitarProfile } from '../instrument/guitarProfile';
 import { Neck } from '../neck/Neck';
-import { MasteredBanner } from './MasteredBanner';
+import { ClearedBanner } from './ClearedBanner';
 
 type Props = { engine: PracticeEngine; profile: GuitarProfile };
 
 /** Landscape Find-on-string by Tap: whole-neck minimap, the Stage's fret window, one tappable string. Judging stays in the engine. */
 export function FindOnStringScreen({ engine, profile }: Props) {
-  const { stage, masteredStage, prompt, feedback: anyFeedback } = useSyncExternalStore(
+  const { stage, clearedStage, prompt, feedback: anyFeedback } = useSyncExternalStore(
     engine.subscribe,
     engine.getState,
   );
@@ -36,7 +36,7 @@ export function FindOnStringScreen({ engine, profile }: Props) {
     <View style={styles.screen}>
       <Neck profile={profile} size="compact" positions={feedback?.positions} />
 
-      {masteredStage && <MasteredBanner stage={masteredStage} />}
+      {clearedStage && <ClearedBanner stage={clearedStage} />}
       <View style={styles.status}>
         <Text style={styles.prompt}>{`${note} on string ${position.string}`}</Text>
         {feedback && (

@@ -24,10 +24,11 @@ const correct = (itemId: string, at: number): Attempt => ({
 /** Each Item answered correctly on day 0 and again on day 1: past the spaced gate. */
 const spaced = (ids: string[]) => ids.flatMap((id) => [correct(id, 0), correct(id, DAY)]);
 
-/** A Name engine on day 2 of a Store seeded with `attempts`. */
-const setup = (attempts: Attempt[]) => {
+/** A Name engine on day 2 of a Store seeded with `attempts` and the Level 1 Stages in `cleared`. */
+const setup = (attempts: Attempt[], cleared: number[] = []) => {
   const ports = fakePorts();
   attempts.forEach((a) => ports.store.recordAttempt(a));
+  cleared.forEach((stage) => ports.store.clearStage({ track: 'fretboard', level: 1, stage, at: DAY }));
   ports.clock.advance(2 * DAY);
   const engine = createPracticeEngine({ profile: STRAT, ports });
   return { engine, ...ports };
@@ -78,12 +79,12 @@ describe('Practice Engine — Stages', () => {
 
     engine.answerTap(noteOnChart(prompt.item.position));
 
-    expect(engine.getState().masteredStage).toEqual({ level: 1, stage: 1, frets: { from: 0, to: 12 } });
+    expect(engine.getState().clearedStage).toEqual({ level: 1, stage: 1, frets: { from: 0, to: 12 } });
     // The news stays up for 3 s, longer than a plain correct answer.
     clock.advance(2_999);
     expect(currentPrompt(engine)).toBe(prompt);
     clock.advance(1);
-    expect(engine.getState().masteredStage).toBeNull();
+    expect(engine.getState().clearedStage).toBeNull();
     expect(engine.getState().stage.stage).toBe(2);
     expect(currentPrompt(engine).item.position.fret).toBeGreaterThanOrEqual(13);
   });
@@ -106,9 +107,9 @@ describe('Practice Engine — Stages', () => {
     engine.answerTap('D'); // Low E, 22 frets up.
 
     const stage2 = { level: 1, stage: 2, frets: { from: 13, to: 22 } };
-    expect(engine.getState().masteredStage).toEqual(stage2);
-    clock.advance(FEEDBACK_MS.mastered);
-    expect(engine.getState().masteredStage).toBeNull();
+    expect(engine.getState().clearedStage).toEqual(stage2);
+    clock.advance(FEEDBACK_MS.cleared);
+    expect(engine.getState().clearedStage).toBeNull();
     expect(engine.getState().stage).toEqual(stage2);
   });
 });
@@ -129,8 +130,51 @@ const setupOn = (profile: GuitarProfile, attempts: Attempt[]) => {
   return { engine, ...ports };
 };
 
+const wrong = (itemId: string, at: number): Attempt => ({ ...correct(itemId, at), correct: false });
+
+describe('Practice Engine — Unlocks ratchet', () => {
+  it('stays on Stage 2 once Stage 1 is Cleared, even after Stage 1 slips below Mastery', () => {
+    // Free Practice then missed 20 Stage 1 Name Items: 136 of 156 count, under 90%.
+    const names = itemIds('name');
+    const { engine } = setup(
+      [...spaced([...itemIds('find'), ...names]), ...names.slice(0, 20).map((id) => wrong(id, DAY + 1))],
+      [1],
+    );
+
+    engine.start();
+
+    expect(engine.getState().stage).toEqual({ level: 1, stage: 2, frets: { from: 13, to: 22 } });
+  });
+
+  it('Clears a Stage that already has Mastery when it starts, dated then: the seed for older Stores', () => {
+    const { engine, store } = setup(spaced([...itemIds('name'), ...itemIds('find')]));
+
+    engine.start();
+
+    expect(store.cleared()).toEqual([{ track: 'fretboard', level: 1, stage: 1, at: 2 * DAY }]);
+  });
+
+  it('Clears Stage 2 in the same Attempt as Stage 1 when Free Practice already brought it to Mastery', () => {
+    // Stage 2 is at Mastery from Free Practice; Stage 1 is one Name Item short, and that Item is due.
+    const names = itemIds('name');
+    const last = names.pop()!;
+    const { engine, store } = setup([
+      ...spaced([...itemIds('name', 13, 22), ...itemIds('find', 13, 22)]),
+      ...spaced([...itemIds('find'), ...names.slice(0, 62)]),
+      correct(last, 0),
+    ]);
+    engine.start();
+    expect(engine.getState().stage.stage).toBe(1);
+
+    engine.answerTap(noteOnChart(currentPrompt(engine).item.position));
+
+    expect(store.cleared().map((c) => c.stage)).toEqual([1, 2]);
+    expect(engine.getState().clearedStage).toEqual({ level: 1, stage: 2, frets: { from: 13, to: 22 } });
+  });
+});
+
 describe('Practice Engine — Stage news', () => {
-  it('keeps the mastered Stage on screen until the next Prompt, so the feedback still matches it', () => {
+  it('keeps the Cleared Stage on screen until the next Prompt, so the feedback still matches it', () => {
     const names = itemIds('name');
     const last = names.pop()!;
     const { engine } = setup([...spaced([...itemIds('find'), ...names.slice(0, 62)]), correct(last, 0)]);
@@ -139,27 +183,47 @@ describe('Practice Engine — Stage news', () => {
 
     engine.answerTap(noteOnChart(prompt.item.position));
 
-    expect(engine.getState().masteredStage?.stage).toBe(1);
+    expect(engine.getState().clearedStage?.stage).toBe(1);
     expect(engine.getState().stage.stage).toBe(1);
   });
 
   it('does not say so again when the last Stage slips below Mastery and comes back', () => {
     const { engine, clock, store } = setupOn(UKE, [...ukeStage1, ...ukeStage2]);
-    expect(fretboardProgress(UKE, store.attempts())).toMatchObject({ mastered: true });
+    expect(fretboardProgress(UKE, store.attempts(), store.cleared())).toMatchObject({ mastered: true });
     engine.start();
 
     // Miss one, answer the other, then get the missed one right: Mastery is back.
     const missed = currentPrompt(engine).item.position.fret;
     engine.answerTap(ukeNote(missed) === 'F' ? 'G' : 'F');
-    expect(fretboardProgress(UKE, store.attempts()).mastered).toBe(false);
+    expect(fretboardProgress(UKE, store.attempts(), store.cleared()).mastered).toBe(false);
     clock.advance(FEEDBACK_MS.wrong);
     engine.answerTap(ukeNote(currentPrompt(engine).item.position.fret));
     clock.advance(FEEDBACK_MS.correct);
     expect(currentPrompt(engine).item.position.fret).toBe(missed);
     engine.answerTap(ukeNote(missed));
 
-    expect(fretboardProgress(UKE, store.attempts()).mastered).toBe(true);
-    expect(engine.getState().masteredStage).toBeNull();
+    expect(fretboardProgress(UKE, store.attempts(), store.cleared()).mastered).toBe(true);
+    expect(engine.getState().clearedStage).toBeNull();
+  });
+
+  it('does not say so again after a restart either: the news is once ever', () => {
+    const { engine, clock, store, player, pitchSource } = setupOn(UKE, [...ukeStage1, ...ukeStage2]);
+    engine.start();
+    const missed = currentPrompt(engine).item.position.fret;
+    engine.answerTap(ukeNote(missed) === 'F' ? 'G' : 'F');
+    engine.dispose();
+
+    // The app restarts with Mastery lost, then the miss is put right.
+    const restarted = createPracticeEngine({ profile: UKE, ports: { clock, store, player, pitchSource } });
+    restarted.start();
+    while (currentPrompt(restarted).item.position.fret !== missed) {
+      restarted.answerTap(ukeNote(currentPrompt(restarted).item.position.fret));
+      clock.advance(FEEDBACK_MS.correct);
+    }
+    restarted.answerTap(ukeNote(missed));
+
+    expect(fretboardProgress(UKE, store.attempts(), store.cleared()).mastered).toBe(true);
+    expect(restarted.getState().clearedStage).toBeNull();
   });
 });
 

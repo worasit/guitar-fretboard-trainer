@@ -1,11 +1,10 @@
 import { type GuitarProfile, type Position, samePosition } from '../instrument/guitarProfile';
 import {
   fretboardProgress,
-  level1Stages,
   type Stage,
   stageItems,
   stagePositions,
-  stagesMastered,
+  stagesToClear,
 } from './curriculum';
 import { pickItem } from './learning';
 import type { Ports } from './ports';
@@ -38,12 +37,12 @@ export type Feedback = NameFeedback | FindFeedback;
 
 export type EngineState = {
   /**
-   * The Stage Prompts come from: the first one on the Track not yet mastered.
+   * The Stage Prompts come from: the first one on the Track not yet Cleared.
    * It moves on with the next Prompt, so feedback is always shown on the Stage it was asked in.
    */
   readonly stage: Stage;
-  /** The Stage the last Attempt just mastered, until the next Prompt. */
-  readonly masteredStage: Stage | null;
+  /** The furthest Stage the last Attempt just Cleared, until the next Prompt. */
+  readonly clearedStage: Stage | null;
   readonly prompt: Prompt | null;
   readonly feedback: Feedback | null;
 };
@@ -55,8 +54,8 @@ type EngineOptions = {
   drill?: Direction;
 };
 
-/** How long right/wrong feedback, or news of a mastered Stage, stays up before the next Prompt. */
-export const FEEDBACK_MS = { correct: 700, wrong: 1800, mastered: 3000 } as const;
+/** How long right/wrong feedback, or news of a Cleared Stage, stays up before the next Prompt. */
+export const FEEDBACK_MS = { correct: 700, wrong: 1800, cleared: 3000 } as const;
 
 /** An unanswered Find Prompt counts as a miss after this long. */
 export const FIND_TIMEOUT_MS = 8000;
@@ -65,16 +64,27 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
   const { clock, store } = ports;
   // The history is read once; the engine appends each Attempt it records.
   const attempts = [...store.attempts()];
-  const progress = fretboardProgress(profile, attempts);
-  // Stage news fires only past the furthest Stage mastered so far, never on regaining one.
-  let furthestMastered = stagesMastered(profile, progress);
+  // Clears are written as soon as they are earned; on start this also seeds a Store
+  // that predates them from the Mastery it already holds (ADR 0003).
+  const cleared = [...store.cleared()];
+  const clearEarnedStages = () => {
+    const clearing = stagesToClear(profile, attempts, cleared);
+    for (const { level, stage } of clearing) {
+      const clear = { track: 'fretboard', level, stage, at: clock.now() } as const;
+      store.clearStage(clear);
+      cleared.push(clear);
+    }
+    return clearing;
+  };
+  clearEarnedStages();
+  const progress = fretboardProgress(profile, attempts, cleared);
   let nextStage = progress.stage;
   // The current Stage's Positions and Items, rebuilt only when the Stage moves on.
   let positions = stagePositions(profile, progress.stage);
   let items = stageItems(profile, progress.stage);
   let state: EngineState = {
     stage: progress.stage,
-    masteredStage: null,
+    clearedStage: null,
     prompt: null,
     feedback: null,
   };
@@ -98,23 +108,19 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
   };
 
   /**
-   * Records an Attempt; when it masters a Stage for the first time, says so.
-   * The next Prompt comes from wherever the Track now stands.
+   * Records an Attempt; when it Clears a Stage, says so, once ever, naming the
+   * furthest Stage it Cleared. The next Prompt comes from wherever the Track now stands.
    */
   const record = (attempt: Attempt) => {
     store.recordAttempt(attempt);
     attempts.push(attempt);
-    const now = fretboardProgress(profile, attempts);
-    const mastered = stagesMastered(profile, now);
-    if (mastered > furthestMastered) {
-      state = { ...state, masteredStage: level1Stages(profile)[mastered - 1] };
-      furthestMastered = mastered;
-    }
-    nextStage = now.stage;
+    const clearing = clearEarnedStages();
+    if (clearing.length > 0) state = { ...state, clearedStage: clearing.at(-1)! };
+    nextStage = fretboardProgress(profile, attempts, cleared).stage;
   };
 
   const scheduleNextPrompt = (correct: boolean) => {
-    const ms = state.masteredStage ? 'mastered' : correct ? 'correct' : 'wrong';
+    const ms = state.clearedStage ? 'cleared' : correct ? 'correct' : 'wrong';
     cancelPending = clock.setTimeout(showNextPrompt, FEEDBACK_MS[ms]);
   };
 
@@ -129,7 +135,7 @@ export function createPracticeEngine({ profile, ports, drill = 'name' }: EngineO
     const inputMethod = drill === 'name' || store.settings().silentMode ? 'tap' : 'play';
     setState({
       ...state,
-      masteredStage: null,
+      clearedStage: null,
       prompt: { item, inputMethod, shownAt: clock.now() },
       feedback: null,
     });
