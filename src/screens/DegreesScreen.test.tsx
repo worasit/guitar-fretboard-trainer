@@ -59,6 +59,15 @@ describe('DegreesScreen', () => {
     expect(screen.getByText(`✗ It’s ${item.degree} in ${majorKeyName(pitchClassOf(tonicMidi))}`)).toBeOnTheScreen();
   });
 
+  it('offers Replay when the Prompt cannot be played', async () => {
+    const player = { play: () => Promise.reject(new Error('no audio')) };
+    await render(<DegreesScreen engine={createDegreeEngine({ ports: { ...fakePorts(), player } })} />);
+    await settle();
+
+    expect(screen.getByText('Couldn’t play the sound. Tap Replay.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Replay' })).toBeEnabled();
+  });
+
   it('replays the Prompt on request', async () => {
     const { player } = await setup();
     await settle();

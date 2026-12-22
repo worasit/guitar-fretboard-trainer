@@ -60,16 +60,6 @@ final class NoteSampler {
     }
   }
 
-  func positionMs() -> Double? {
-    queue.sync {
-      guard nodes.indices.contains(current),
-        let rendered = nodes[current].lastRenderTime,
-        let time = nodes[current].playerTime(forNodeTime: rendered)
-      else { return nil }
-      return Double(time.sampleTime) / time.sampleRate * 1_000
-    }
-  }
-
   private static func decode(_ url: URL) throws -> AVAudioPCMBuffer {
     let file = try AVAudioFile(forReading: url)
     guard file.processingFormat == format,

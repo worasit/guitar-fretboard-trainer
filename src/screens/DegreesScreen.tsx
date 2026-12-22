@@ -7,7 +7,7 @@ type Props = { engine: DegreeEngine };
 
 /** 7A Degrees by Tap: hear a Cadence and one note, tap its Degree. Judging and playback stay in the engine. */
 export function DegreesScreen({ engine }: Props) {
-  const { prompt, playing, feedback } = useSyncExternalStore(engine.subscribe, engine.getState);
+  const { prompt, playing, playbackFailed, feedback } = useSyncExternalStore(engine.subscribe, engine.getState);
 
   useEffect(() => {
     engine.start();
@@ -31,6 +31,10 @@ export function DegreesScreen({ engine }: Props) {
             {feedback.correct
               ? `✓ ${feedback.expected} in ${feedback.key} · ${(feedback.responseMs / 1000).toFixed(1)} s`
               : `✗ It’s ${feedback.expected} in ${feedback.key}`}
+          </Text>
+        ) : playbackFailed ? (
+          <Text accessibilityLiveRegion="polite" style={styles.statusText}>
+            Couldn’t play the sound. Tap Replay.
           </Text>
         ) : (
           <Text style={styles.statusText}>{answering ? 'Which Degree?' : 'Listen…'}</Text>

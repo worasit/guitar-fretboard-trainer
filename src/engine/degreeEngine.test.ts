@@ -155,7 +155,54 @@ describe('Degree Engine — 7A Degrees by Tap', () => {
     await settle();
 
     expect(player.played).toEqual([...once, ...once]);
-    expect(currentPrompt(engine)).toBe(prompt);
+    const { item, tonicMidi, targetMidi } = prompt;
+    expect(currentPrompt(engine)).toMatchObject({ item, tonicMidi, targetMidi });
+  });
+
+  it('times the answer from the end of the latest playing, not the first', async () => {
+    const { engine, clock, store } = setup();
+    engine.start();
+    await settle();
+
+    clock.advance(5_000);
+    engine.replay();
+    await settle();
+    clock.advance(500);
+    engine.answerDegree(currentPrompt(engine).item.degree);
+
+    expect(store.attempts()[0]).toMatchObject({ responseMs: 500 });
+  });
+
+  it('says so when the Prompt cannot be played, and Replay tries it again', async () => {
+    const { engine, player, store } = setup();
+    const play = jest.spyOn(player, 'play').mockRejectedValue(new Error('no audio'));
+    engine.start();
+    await settle();
+
+    expect(engine.getState()).toMatchObject({ playing: false, playbackFailed: true });
+    engine.answerDegree(currentPrompt(engine).item.degree);
+    expect(store.attempts()).toHaveLength(0); // nothing was heard, so nothing can be answered
+
+    play.mockRestore();
+    engine.replay();
+    await settle();
+    expect(engine.getState()).toMatchObject({ playing: false, playbackFailed: false });
+    engine.answerDegree(currentPrompt(engine).item.degree);
+    expect(store.attempts()).toHaveLength(1);
+  });
+
+  it('still moves on when the replay after a wrong answer cannot be played', async () => {
+    const { engine, clock, player } = setup();
+    engine.start();
+    await settle();
+    const first = currentPrompt(engine);
+
+    jest.spyOn(player, 'play').mockRejectedValue(new Error('no audio'));
+    engine.answerDegree(WRONG[first.item.degree]);
+    await settle();
+    clock.advance(FEEDBACK_MS.wrong);
+
+    expect(currentPrompt(engine).item).not.toBe(first.item);
   });
 
   it('schedules every Stage 1 Item', async () => {
