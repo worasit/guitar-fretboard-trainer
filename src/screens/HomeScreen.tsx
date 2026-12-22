@@ -3,10 +3,10 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { fretboardLevelTitle, fretboardProgress } from '../engine/curriculum';
 import type { Store } from '../engine/ports';
-import type { Direction } from '../engine/practice';
+import type { Drill } from '../engine/practice';
 import type { GuitarProfile } from '../instrument/guitarProfile';
 
-type Props = { profile: GuitarProfile; store: Store; onPickDrill: (drill: Direction) => void };
+type Props = { profile: GuitarProfile; store: Store; onPickDrill: (drill: Drill) => void };
 
 /** Progress on each Track, the Silent Mode setting, and the Drills to start. */
 export function HomeScreen({ profile, store, onPickDrill }: Props) {
@@ -36,7 +36,7 @@ export function HomeScreen({ profile, store, onPickDrill }: Props) {
       </View>
       <View style={styles.track}>
         <Text style={styles.trackName}>Ear Track</Text>
-        <Text style={styles.hint}>Level 7A Degrees · coming soon</Text>
+        <Text style={styles.label}>Level 7A Degrees · Stage 1 (1, 3, 5 in major)</Text>
       </View>
 
       <View style={styles.setting}>
@@ -51,6 +51,7 @@ export function HomeScreen({ profile, store, onPickDrill }: Props) {
         onPress={() => onPickDrill('find')}
       />
       {!silentMode && <Text style={styles.hint}>Turn on Silent Mode to find notes by tap.</Text>}
+      <DrillButton label="Degrees" onPress={() => onPickDrill('degree')} />
     </View>
   );
 }

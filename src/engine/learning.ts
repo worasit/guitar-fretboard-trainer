@@ -130,16 +130,16 @@ const dueAt = (attempts: readonly Attempt[]) => {
  * most overdue first; otherwise the weakest, with never-attempted Items at
  * Strength 0. Ties are broken with `random`.
  */
-export function pickItem(
-  candidates: readonly Item[],
+export function pickItem<T extends Pick<Item, 'id'>>(
+  candidates: readonly T[],
   attempts: readonly Attempt[],
   now: number,
   random: () => number = Math.random,
-): Item {
+): T {
   // Lower ranks first: overdue Items rank by minus how long they've been due,
   // the rest by Strength (0–1), offset to rank after every due Item.
   const attemptsOf = byItem(attempts);
-  const rank = (item: Item) => {
+  const rank = (item: T) => {
     const own = attemptsOf(item.id);
     const due = dueAt(own);
     return due !== null && due <= now ? due - now : 1 + strength(own);

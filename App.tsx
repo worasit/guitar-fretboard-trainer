@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import type { Direction } from './src/engine/practice';
+import { createDegreeEngine } from './src/engine/degreeEngine';
+import type { Drill } from './src/engine/practice';
 import { createPracticeEngine } from './src/engine/practiceEngine';
 import { STRAT } from './src/instrument/guitarProfile';
+import { DegreesScreen } from './src/screens/DegreesScreen';
 import { FindOnStringScreen } from './src/screens/FindOnStringScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { NameThisFretScreen } from './src/screens/NameThisFretScreen';
@@ -14,11 +16,12 @@ import { systemPorts } from './src/systemPorts';
 
 export default function App() {
   const [ports] = useState(systemPorts);
-  const [drill, setDrill] = useState<Direction | null>(null);
+  const [drill, setDrill] = useState<Drill | null>(null);
   const engine = useMemo(
-    () => drill && createPracticeEngine({ profile: STRAT, ports, drill }),
+    () => (drill === 'name' || drill === 'find' ? createPracticeEngine({ profile: STRAT, ports, drill }) : null),
     [drill, ports],
   );
+  const degreeEngine = useMemo(() => (drill === 'degree' ? createDegreeEngine({ ports }) : null), [drill, ports]);
 
   // Portrait everywhere except Find-on-string by Tap, which locks landscape itself.
   useEffect(() => {
@@ -28,16 +31,14 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.screen}>
-        {engine ? (
+        {drill ? (
           <>
             <Pressable accessibilityRole="button" onPress={() => setDrill(null)}>
               <Text style={styles.back}>‹ Drills</Text>
             </Pressable>
-            {drill === 'find' ? (
-              <FindOnStringScreen engine={engine} profile={STRAT} />
-            ) : (
-              <NameThisFretScreen engine={engine} profile={STRAT} />
-            )}
+            {degreeEngine && <DegreesScreen engine={degreeEngine} />}
+            {engine && drill === 'find' && <FindOnStringScreen engine={engine} profile={STRAT} />}
+            {engine && drill === 'name' && <NameThisFretScreen engine={engine} profile={STRAT} />}
           </>
         ) : (
           <HomeScreen profile={STRAT} store={ports.store} onPickDrill={setDrill} />

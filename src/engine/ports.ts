@@ -22,7 +22,10 @@ export interface PitchSource {
   subscribe(listener: (event: PitchEvent) => void): () => void;
 }
 
-export type Sound = { readonly kind: 'note'; readonly midi: number };
+export type Sound =
+  | { readonly kind: 'note'; readonly midi: number }
+  /** Notes struck together, lowest first. */
+  | { readonly kind: 'chord'; readonly midis: readonly number[] };
 
 export interface Player {
   /** Resolves when the sound has finished playing. */
